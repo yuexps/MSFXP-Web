@@ -58,6 +58,49 @@ document.addEventListener('DOMContentLoaded', function() {
     // 设置定时刷新
     setInterval(fetchAllServersStatus, 60000);
     
+    // 获取服务器状态的函数，支持主API和备用API
+    async function fetchServerStatus(ip, port) {
+        const primaryApiUrl = `https://motd.minebbs.com/api/status?ip=${ip}&port=${port}`;
+        const fallbackApiUrl = `https://motdbe.blackbe.work/api?host=${ip}:${port}`;
+        
+        try {
+            // 首先尝试主 API
+            const response = await fetch(primaryApiUrl);
+            if (!response.ok) {
+                throw new Error('主API响应错误');
+            }
+            const data = await response.json();
+            
+            // 转换数据格式以保持兼容性
+            return {
+                host: `${ip}:${port}`,
+                status: data.status,
+                motd: data.motd || data.pureMotd || "未知",
+                delay: data.delay || 999,
+                version: data.version,
+                players: data.players || { online: "0", max: "0" },
+                gamemode: data.gamemode || "Unknown",
+                protocol: data.protocol,
+                levelname: data.levelname || ""
+            };
+        } catch (error) {
+            console.log(`主API失败，尝试备用API: ${error.message}`);
+            
+            try {
+                // 使用备用 API
+                const response = await fetch(fallbackApiUrl);
+                if (!response.ok) {
+                    throw new Error('备用API响应错误');
+                }
+                const data = await response.json();
+                return data;
+            } catch (fallbackError) {
+                console.error(`所有API都失败了:`, fallbackError);
+                throw new Error('所有API都无法访问');
+            }
+        }
+    }
+    
     // 同时获取所有服务器的状态
     function fetchAllServersStatus() {
         // 重置服务器状态
@@ -67,16 +110,7 @@ document.addEventListener('DOMContentLoaded', function() {
         
         // 获取全部服务器的状态
         const fetchPromises = servers.map((server, index) => {
-            const serverAddress = `${server.ip}:${server.port}`;
-            const apiUrl = `https://motdbe.blackbe.work/api?host=${serverAddress}`;
-            
-            return fetch(apiUrl)
-                .then(response => {
-                    if (!response.ok) {
-                        throw new Error('网络响应错误');
-                    }
-                    return response.json();
-                })
+            return fetchServerStatus(server.ip, server.port)
                 .then(data => {
                     servers[index].delay = data.delay || 999;
                     servers[index].status = "online";
@@ -84,7 +118,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     return data;
                 })
                 .catch(error => {
-                    console.error(`获取服务器 ${serverAddress} 状态失败:`, error);
+                    console.error(`获取服务器 ${server.ip}:${server.port} 状态失败:`, error);
                     servers[index].delay = 999;
                     servers[index].status = "offline";
                     return null;
@@ -127,8 +161,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 displayOfflineStatus(servers[index]);
             } else {
                 // 如果状态未知，重新获取
-                const serverAddress = `${servers[index].ip}:${servers[index].port}`;
-                const apiUrl = `https://motdbe.blackbe.work/api?host=${serverAddress}`;
                 
                 // 显示加载状态
                 motdContainer.innerHTML = `
@@ -138,13 +170,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     </div>
                 `;
                 
-                fetch(apiUrl)
-                    .then(response => {
-                        if (!response.ok) {
-                            throw new Error('网络响应错误');
-                        }
-                        return response.json();
-                    })
+                fetchServerStatus(servers[index].ip, servers[index].port)
                     .then(data => {
                         servers[index].delay = data.delay || 999;
                         servers[index].status = "online";
@@ -152,7 +178,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         updateMotdDisplay(data, servers[index], servers);
                     })
                     .catch(error => {
-                        console.error(`获取服务器 ${serverAddress} 状态失败:`, error);
+                        console.error(`获取服务器 ${servers[index].ip}:${servers[index].port} 状态失败:`, error);
                         servers[index].delay = 999;
                         servers[index].status = "offline";
                         displayOfflineStatus(servers[index]);
@@ -198,7 +224,7 @@ function updateMotdDisplay(data, currentServer, allServers) {
         </div>
         
         <div class="motd-address">${data.host}</div>
-        <div class="motd-version">MCBE: ${data.version || "1.20.15"} | Protocol: ${data.agreement || "未知"}</div>
+        <div class="motd-version">MCBE: ${data.version || "1.20.15"} | Protocol: ${data.protocol || data.agreement || "未知"}</div>
         ${currentServer.note ? `<div class="server-note"><i class="fas fa-exclamation-triangle"></i> ${currentServer.note}</div>` : ''}
         
         <button class="motd-button" onclick="joinServer(${allServers.indexOf(currentServer)})">加入服务器</button>
@@ -210,11 +236,11 @@ function updateMotdDisplay(data, currentServer, allServers) {
             </div>
             <div class="motd-info-item">
                 <i class="fas fa-users"></i>
-                <span>在线人数: ${data.online} / ${data.max}</span>
+                <span>在线人数: ${data.players?.online || data.online || "0"} / ${data.players?.max || data.max || "0"}</span>
             </div>
             <div class="motd-info-item">
                 <i class="fas fa-map"></i>
-                <span>地图名: ${data.level_name || cleanMotd}</span>
+                <span>地图名: ${data.levelname || data.level_name || cleanMotd}</span>
             </div>
             <div class="motd-info-item">
                 <i class="fas fa-tachometer-alt"></i>
