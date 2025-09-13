@@ -1,7 +1,7 @@
 # MSFXP-Web
 服务器网站
 
-Vercel Pages ： https://mc.msfxp.top/
+EdgeOne Pages ： https://mc.msfxp.top/
 
 Cloudflare Pages ： https://mc-f.msfxp.top/
 

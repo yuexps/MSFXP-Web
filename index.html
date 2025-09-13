@@ -7,6 +7,9 @@
     <meta name="description" content="这里是MSFXP服务器官网，欢迎在此探索她的奥秘~">
     <meta name="keywords" content="MSFXP,MSFXP服务器,Minecraft服务器">
     <link rel="icon" href="./images/Logo.png">
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com">
+    <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
+    <link rel="preload" href="./images/server/1.png" as="image">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="css/style.css">
 </head>
@@ -20,6 +23,12 @@
                 <span class="loading-letter">X</span>
                 <span class="loading-letter">P</span>
             </div>
+            <div class="loading-progress">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+                <div class="loading-status" id="loadingStatus">正在加载资源...</div>
+            </div>
         </div>
     </div>
     
@@ -32,9 +41,20 @@
         </div>
     </div>
     
+    <!-- 音频元素 -->
+    <audio id="Hello_Audio" preload="auto" loop>
+        <source src="./audio/hello.mp3" type="audio/mpeg">
+        您的浏览器不支持音频播放。
+    </audio>
+    
     <div class="cards-container">
         <div class="card intro-card">
-            <h2>嘿！这里是MSFXP</h2>
+            <div class="card-header">
+                <h2>嘿！这里是MSFXP</h2>
+                <button class="audio-control-btn" id="audioControlBtn" onclick="toggleAudio()">
+                    <i class="fas fa-volume-up" id="audioIcon"></i>
+                </button>
+            </div>
             <p>
                 在这里，你将进入一个充满挑战与创意的生存世界！<br>
                 我们拥有丰富多样的玩法，包括：<br>
@@ -52,22 +72,22 @@
                 <div class="gallery-container">
                     <div class="gallery-slides" id="gallerySlides">
                         <div class="gallery-item" data-index="0">
-                            <img src="./images/server/1.png" alt="服务器场景1">
+                            <img src="./images/server/1.png" alt="服务器场景1" loading="eager">
                         </div>
                         <div class="gallery-item" data-index="1">
-                            <img src="./images/server/2.png" alt="服务器场景2">
+                            <img data-src="./images/server/2.png" alt="服务器场景2" loading="lazy" class="lazy-image">
                         </div>
                         <div class="gallery-item" data-index="2">
-                            <img src="./images/server/3.png" alt="服务器场景3">
+                            <img data-src="./images/server/3.png" alt="服务器场景3" loading="lazy" class="lazy-image">
                         </div>
                         <div class="gallery-item" data-index="3">
-                            <img src="./images/server/4.png" alt="服务器场景4">
+                            <img data-src="./images/server/4.png" alt="服务器场景4" loading="lazy" class="lazy-image">
                         </div>
                         <div class="gallery-item" data-index="4">
-                            <img src="./images/server/5.png" alt="服务器场景5">
+                            <img data-src="./images/server/5.png" alt="服务器场景5" loading="lazy" class="lazy-image">
                         </div>
                         <div class="gallery-item" data-index="5">
-                            <img src="./images/server/6.png" alt="服务器场景6">
+                            <img data-src="./images/server/6.png" alt="服务器场景6" loading="lazy" class="lazy-image">
                         </div>
                     </div>
                     <div class="gallery-controls">
@@ -121,6 +141,7 @@
         </div>
     </div>
 
+    <script src="js/hello.js"></script>
     <script src="js/main.js"></script>
 </body>
 </html>

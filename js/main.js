@@ -1,18 +1,62 @@
 document.addEventListener('DOMContentLoaded', function() {
+    // 记录开始时间
+    const loadStartTime = performance.now();
+    const MIN_LOADING_TIME = 800; // 最小显示时间 800ms
+    const MAX_LOADING_TIME = 5000; // 最大显示时间 5秒
+    
     // 初始化加载动画
     initLoadingAnimation();
     
+    // 初始化懒加载
+    initLazyLoading();
+    
+    // 初始化加载进度
+    initLoadingProgress();
+    
+    // 初始化音频控制
+    if (typeof initAudioControl === 'function') {
+        initAudioControl();
+    }
+    
+    let resourcesLoaded = false;
+    let timeoutReached = false;
+    
     // 监听页面加载完成事件
     window.addEventListener('load', function() {
-        // 页面资源加载完成后显示最终动画
-        finishLoadingAnimation();
+        resourcesLoaded = true;
+        updateLoadingProgress(100, '加载完成');
+        checkLoadingComplete();
     });
+    
+    // 超时机制 - 防止加载时间过长
+    setTimeout(() => {
+        timeoutReached = true;
+        if (!resourcesLoaded) {
+            console.log('加载超时，强制完成加载动画');
+            updateLoadingProgress(100, '加载完成');
+        }
+        checkLoadingComplete();
+    }, MAX_LOADING_TIME);
+    
+    function checkLoadingComplete() {
+        const currentTime = performance.now();
+        const elapsedTime = currentTime - loadStartTime;
+        
+        if ((resourcesLoaded || timeoutReached) && elapsedTime >= MIN_LOADING_TIME) {
+            // 如果资源已加载且达到最小显示时间，立即完成
+            finishLoadingAnimation();
+        } else if (resourcesLoaded || timeoutReached) {
+            // 如果资源已加载但未达到最小显示时间，延迟完成
+            const remainingTime = MIN_LOADING_TIME - elapsedTime;
+            setTimeout(finishLoadingAnimation, remainingTime);
+        }
+    }
     
     const servers = [
         {
-            name: "樱花Frp",
-            ip: "s1.msfxp.top",
-            port: "23236",
+            name: "测试Test",
+            ip: "play.easecation.net",
+            port: "19132",
             delay: 999,
             status: "unknown"
         },
@@ -776,6 +820,86 @@ function updateGallery() {
     dots.forEach((dot, index) => {
         dot.classList.toggle('active', index === currentSlide);
     });
+}
+
+// 加载进度功能
+function initLoadingProgress() {
+    let progress = 0;
+    const progressFill = document.getElementById('progressFill');
+    const loadingStatus = document.getElementById('loadingStatus');
+    
+    // 模拟渐进式加载进度
+    const progressInterval = setInterval(() => {
+        if (progress < 90) {
+            progress += Math.random() * 15;
+            if (progress > 90) progress = 90;
+            
+            updateLoadingProgress(progress, getLoadingMessage(progress));
+        }
+    }, 150);
+    
+    // 当页面真正加载完成时清除定时器
+    window.addEventListener('load', () => {
+        clearInterval(progressInterval);
+    });
+    
+    function getLoadingMessage(progress) {
+        if (progress < 30) return '正在加载核心资源...';
+        if (progress < 60) return '正在加载样式文件...';
+        if (progress < 90) return '正在加载图片资源...';
+        return '即将完成...';
+    }
+}
+
+function updateLoadingProgress(progress, message) {
+    const progressFill = document.getElementById('progressFill');
+    const loadingStatus = document.getElementById('loadingStatus');
+    
+    if (progressFill) {
+        progressFill.style.width = `${Math.min(progress, 100)}%`;
+    }
+    
+    if (loadingStatus && message) {
+        loadingStatus.textContent = message;
+    }
+}
+
+// 懒加载功能
+function initLazyLoading() {
+    const lazyImages = document.querySelectorAll('.lazy-image');
+    
+    // 使用 Intersection Observer API 实现懒加载
+    if ('IntersectionObserver' in window) {
+        const imageObserver = new IntersectionObserver((entries, observer) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    const img = entry.target;
+                    const src = img.getAttribute('data-src');
+                    if (src) {
+                        img.src = src;
+                        img.classList.add('loaded');
+                        img.removeAttribute('data-src');
+                        observer.unobserve(img);
+                    }
+                }
+            });
+        }, {
+            // 提前50px开始加载
+            rootMargin: '50px'
+        });
+        
+        lazyImages.forEach(img => imageObserver.observe(img));
+    } else {
+        // 降级方案：直接加载所有图片
+        lazyImages.forEach(img => {
+            const src = img.getAttribute('data-src');
+            if (src) {
+                img.src = src;
+                img.classList.add('loaded');
+                img.removeAttribute('data-src');
+            }
+        });
+    }
 }
 
 // 加载动画相关函数
