@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MSFXP 服务器 — 为热爱而生的 Minecraft 基岩版生存服</title>
+    <title>MSFXP — 为热爱而生的 Minecraft 基岩版生存服</title>
     <meta name="description" content="这里是 MSFXP 服务器官网，一个充满挑战与创意的 Minecraft 基岩版生存世界，拥有怪物强化、装备强化、枪械系统、妖精女仆与生电科技玩法。">
     <meta name="keywords" content="MSFXP,MSFXP服务器,Minecraft服务器,MCBE,基岩版服务器,生存服">
-    <meta name="theme-color" content="#0b1222">
+    <meta name="theme-color" content="#f5f8fd">
 
     <!-- Open Graph -->
     <meta property="og:type" content="website">
@@ -25,150 +25,261 @@
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-    <!-- 背景氛围光 -->
-    <div class="ambient-bg" aria-hidden="true">
-        <div class="ambient-orb orb-cyan"></div>
-        <div class="ambient-orb orb-sakura"></div>
-        <div class="ambient-grid"></div>
-    </div>
-
-    <!-- 顶部导航栏 -->
-    <header class="site-header">
+    <!-- 顶部清透导航 -->
+    <header class="site-header" id="siteHeader">
         <div class="header-inner">
             <a href="#" class="brand" aria-label="MSFXP 服务器首页">
                 <picture>
                     <source srcset="./images/Logo.webp" type="image/webp">
-                    <img src="./images/Logo.png" alt="MSFXP Logo" class="brand-logo" width="40" height="40">
+                    <img src="./images/Logo.png" alt="MSFXP Logo" class="brand-logo" width="38" height="38">
                 </picture>
-                <div class="brand-text">
+                <div class="brand-meta">
                     <span class="brand-name">MSFXP</span>
-                    <span class="brand-tagline">为热爱而生</span>
+                    <span class="brand-sub">为热爱而生</span>
                 </div>
             </a>
 
-            <nav class="header-actions" aria-label="快捷导航">
-                <button type="button" class="icon-pill-btn audio-btn" id="audioControlBtn" onclick="toggleAudio()" aria-label="播放背景音乐" aria-pressed="false" title="点击播放背景音乐">
+            <nav class="header-nav" aria-label="页面导航">
+                <a href="#world">世界物语</a>
+                <a href="#features">特色玩法</a>
+                <a href="#gallery">风光画册</a>
+                <a href="#connect">冒险指南</a>
+            </nav>
+
+            <div class="header-actions">
+                <button type="button" class="audio-toggle" id="audioControlBtn" onclick="toggleAudio()" aria-label="播放背景音乐" aria-pressed="false" title="点击播放背景音乐">
                     <span class="audio-bars" aria-hidden="true">
                         <span></span><span></span><span></span>
                     </span>
                     <i class="fas fa-music" id="audioIcon" aria-hidden="true"></i>
-                    <span class="btn-label" id="audioLabel">BGM</span>
+                    <span class="audio-label" id="audioLabel">BGM</span>
                 </button>
-                <a href="http://map.msfxp.top" target="_blank" rel="noopener noreferrer" class="header-cta-btn">
-                    <i class="fas fa-user-circle" aria-hidden="true"></i>
+                <a href="http://map.msfxp.top" target="_blank" rel="noopener noreferrer" class="header-link-btn">
                     <span>个人中心</span>
+                    <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>
                 </a>
-            </nav>
+            </div>
         </div>
     </header>
 
-    <!-- 背景音乐（按需加载，不阻塞首屏） -->
+    <!-- 背景音乐（按需加载） -->
     <audio id="Hello_Audio" preload="none" loop>
         <source src="./audio/hello.mp3" type="audio/mpeg">
     </audio>
 
-    <main class="page-wrapper">
-        <!-- Hero 首屏展示 -->
-        <section class="hero-section" aria-labelledby="heroTitle">
-            <div class="hero-backdrop" aria-hidden="true">
-                <picture>
-                    <source srcset="./images/server/1.webp" type="image/webp">
-                    <img src="./images/server/1.png" alt="" fetchpriority="high">
-                </picture>
-                <div class="hero-scrim"></div>
+    <!-- 晴空樱花全幅 Hero -->
+    <section class="hero" aria-labelledby="heroTitle">
+        <div class="hero-media" aria-hidden="true">
+            <picture>
+                <source srcset="./images/server/1.webp" type="image/webp">
+                <img src="./images/server/1.png" alt="" fetchpriority="high">
+            </picture>
+            <div class="hero-sky-mist"></div>
+            <!-- 轻盈飘落的樱花花瓣（纯 CSS，不遮挡视觉） -->
+            <div class="sakura-layer">
+                <span class="petal p1"></span>
+                <span class="petal p2"></span>
+                <span class="petal p3"></span>
+                <span class="petal p4"></span>
+                <span class="petal p5"></span>
+                <span class="petal p6"></span>
             </div>
+        </div>
 
-            <div class="hero-content">
-                <div class="hero-badge" id="heroStatusBadge">
-                    <span class="status-dot is-loading" aria-hidden="true"></span>
-                    <span class="hero-badge-text">正在检测服务器状态...</span>
+        <div class="hero-inner">
+            <div class="hero-card">
+                <div class="hero-card-top">
+                    <span class="hero-edition">MINECRAFT BEDROCK · EST. 2019</span>
+                    <span class="hero-live-pill" id="heroStatusBadge">
+                        <span class="status-dot is-loading" aria-hidden="true"></span>
+                        <span class="hero-badge-text">正在探测状态</span>
+                    </span>
                 </div>
 
-                <h1 id="heroTitle">嘿！这里是 <span class="text-gradient">MSFXP</span> 服务器</h1>
-                <p class="hero-subtitle">
-                    一个充满挑战与创意的 Minecraft 基岩版生存世界。<br>
-                    无论你是建筑党、生电党还是战斗党，都能在这里找到志同道合的伙伴。
+                <h1 id="heroTitle">嘿！这里是 MSFXP 生存世界</h1>
+                <p class="hero-lead">
+                    在晴空、樱花与方块之间，开启一场充满挑战与创意的长期生存冒险。无论你是建筑党、生电党还是战斗党，这里都有属于你的风景。
                 </p>
 
-                <div class="hero-actions">
-                    <button type="button" class="btn btn-primary" onclick="joinServer()">
-                        <i class="fas fa-play" aria-hidden="true"></i>
-                        <span>一键加入游戏</span>
-                    </button>
-                    <button type="button" class="btn btn-glass" id="heroCopyBtn" onclick="copyCurrentServerAddress()">
-                        <i class="fas fa-copy" aria-hidden="true"></i>
-                        <span id="heroAddressText">复制服务器地址</span>
-                    </button>
-                    <button type="button" class="btn btn-ghost" onclick="showDownloadOptions()">
-                        <i class="fas fa-download" aria-hidden="true"></i>
-                        <span>客户端下载</span>
-                    </button>
+                <div class="hero-dock">
+                    <div class="dock-address" role="group" aria-label="国际版服务器连接地址">
+                        <span class="dock-tag">国际版</span>
+                        <code id="heroAddressText">msfxp.ucket.top:443</code>
+                        <button type="button" class="dock-copy-btn" onclick="copyCurrentServerAddress()" aria-label="复制国际版服务器地址" title="复制服务器地址">
+                            <i class="fas fa-copy" aria-hidden="true"></i>
+                            <span>复制</span>
+                        </button>
+                    </div>
+                    <div class="dock-address dock-netease" id="heroNeteaseDock" role="group" aria-label="网易版联机房间号">
+                        <span class="dock-tag dock-tag-sakura">网易版</span>
+                        <code id="heroNeteaseRoomText">同步房间号中...</code>
+                        <button type="button" class="dock-copy-btn" id="heroNeteaseCopyBtn" onclick="copyNeteaseRoomId()" aria-label="复制网易版房间号" title="复制网易版房间号" disabled>
+                            <i class="fas fa-copy" aria-hidden="true"></i>
+                            <span>复制</span>
+                        </button>
+                    </div>
+                    <div class="dock-buttons">
+                        <button type="button" class="btn-primary" onclick="joinServer()">
+                            <i class="fas fa-paper-plane" aria-hidden="true"></i>
+                            <span>进入世界</span>
+                        </button>
+                        <button type="button" class="btn-sakura" onclick="showDownloadOptions()">
+                            <i class="fas fa-download" aria-hidden="true"></i>
+                            <span>下载客户端</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <main class="main-content">
+        <!-- 01 / 世界物语与实时状态 -->
+        <section class="section" id="world" aria-labelledby="worldHeading">
+            <div class="container">
+                <div class="world-layout">
+                    <div class="story-column">
+                        <div class="chapter-tag">
+                            <span class="chapter-num">01</span>
+                            <span class="chapter-en">WORLD STORY</span>
+                        </div>
+                        <h2 id="worldHeading">为热爱而生，<br>慢慢建造属于我们的世界。</h2>
+                        <p class="story-text">
+                            自 2019 年起，MSFXP 始终保留着那份最初的纯粹与热情。在原版生存的基础上，我们加入了更具挑战的怪物强化、自由成长的装备锻造、爽快的枪械系统，以及可爱又实用的妖精女仆。这里没有快餐式的喧嚣，只有和伙伴一起盖风车、搭红石、逛主城的温柔日常。
+                        </p>
+
+                        <div class="story-stamps">
+                            <div class="stamp-item">
+                                <span class="stamp-label">建服年份</span>
+                                <strong class="stamp-value">2019 — 2026</strong>
+                            </div>
+                            <div class="stamp-item">
+                                <span class="stamp-label">网络线路</span>
+                                <strong class="stamp-value">IPv6 + 三线自动选路</strong>
+                            </div>
+                            <div class="stamp-item">
+                                <span class="stamp-label">游玩氛围</span>
+                                <strong class="stamp-value">白名单纯净共建</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 清透白卡实时状态面板 -->
+                    <aside class="status-card" aria-labelledby="statusHeading">
+                        <div class="status-card-ribbon" aria-hidden="true"></div>
+                        <div class="status-card-head">
+                            <div>
+                                <span class="status-kicker">LIVE TELEMETRY</span>
+                                <h3 id="statusHeading">服务器实时状态</h3>
+                            </div>
+                            <button type="button" class="icon-btn" id="refreshStatusBtn" onclick="refreshAllServersStatus(true)" aria-label="刷新服务器状态" title="刷新服务器状态">
+                                <i class="fas fa-rotate-right" aria-hidden="true"></i>
+                            </button>
+                        </div>
+
+                        <div class="server-selectors" id="serverSelectors" role="tablist" aria-label="切换服务器节点"></div>
+
+                        <div id="motdContainer" class="motd-container" aria-live="polite">
+                            <div class="motd-loading">
+                                <div class="spinner" aria-hidden="true"></div>
+                                <span>正在同步实时数据...</span>
+                            </div>
+                        </div>
+
+                        <!-- 网易版联机大厅房间（由 NEMCBridge Webhook 实时推送） -->
+                        <div class="netease-room-box" id="neteaseRoomBox" aria-live="polite">
+                            <div class="netease-room-head">
+                                <div class="netease-room-title">
+                                    <span class="status-dot is-loading" id="neteaseStatusDot" aria-hidden="true"></span>
+                                    <span>网易版联机房间</span>
+                                    <span class="netease-bridge-badge">NEMCBridge</span>
+                                </div>
+                                <button type="button" class="netease-help-btn" onclick="showNeteaseGuide()">怎么进？</button>
+                            </div>
+                            <div id="neteaseRoomBody" class="netease-room-body">
+                                <span class="netease-placeholder">正在获取网易版房间号...</span>
+                            </div>
+                        </div>
+                    </aside>
                 </div>
             </div>
         </section>
 
-        <!-- 主体双栏布局 -->
-        <div class="main-grid">
-            <!-- 左侧：玩法特色 + 服务器风光 -->
-            <div class="primary-column">
-                <section class="panel features-panel" aria-labelledby="featuresHeading">
-                    <div class="panel-heading">
-                        <h2 id="featuresHeading"><i class="fas fa-cubes" aria-hidden="true"></i>特色玩法</h2>
-                        <span class="panel-subtitle">原版生存基础上的多维拓展</span>
+        <!-- 02 / 特色玩法 -->
+        <section class="section section-tinted" id="features" aria-labelledby="featuresHeading">
+            <div class="container">
+                <div class="section-head">
+                    <div>
+                        <div class="chapter-tag">
+                            <span class="chapter-num">02</span>
+                            <span class="chapter-en">GAMEPLAY</span>
+                        </div>
+                        <h2 id="featuresHeading">六大特色玩法</h2>
                     </div>
+                    <p class="section-desc">原版生存之外的丰富拓展，无论哪种流派都能玩得尽兴</p>
+                </div>
 
-                    <div class="features-grid">
-                        <article class="feature-item">
-                            <div class="feature-icon icon-red"><i class="fas fa-skull-crossbones" aria-hidden="true"></i></div>
-                            <div>
-                                <h3>怪物强化</h3>
-                                <p>更具挑战性的野外与 Boss 机制，让每一次战斗都热血沸腾。</p>
-                            </div>
-                        </article>
-                        <article class="feature-item">
-                            <div class="feature-icon icon-amber"><i class="fas fa-shield-halved" aria-hidden="true"></i></div>
-                            <div>
-                                <h3>装备强化</h3>
-                                <p>进阶锻造与词条成长，亲手打造属于你的独一无二神装。</p>
-                            </div>
-                        </article>
-                        <article class="feature-item">
-                            <div class="feature-icon icon-cyan"><i class="fas fa-crosshairs" aria-hidden="true"></i></div>
-                            <div>
-                                <h3>枪械系统</h3>
-                                <p>丰富多样的热兵器与弹药体系，远程火力全面压制强敌。</p>
-                            </div>
-                        </article>
-                        <article class="feature-item">
-                            <div class="feature-icon icon-sakura"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i></div>
-                            <div>
-                                <h3>妖精女仆</h3>
-                                <p>可爱又实用的贴身帮手，陪伴冒险、协助采集与日常生存。</p>
-                            </div>
-                        </article>
-                        <article class="feature-item">
-                            <div class="feature-icon icon-purple"><i class="fas fa-microchip" aria-hidden="true"></i></div>
-                            <div>
-                                <h3>生电科技</h3>
-                                <p>更有“生电大佬”<s>（划掉）</s>带你玩转自动化红石与科技产线。</p>
-                            </div>
-                        </article>
-                        <article class="feature-item">
-                            <div class="feature-icon icon-emerald"><i class="fas fa-compass-drafting" aria-hidden="true"></i></div>
-                            <div>
-                                <h3>多元共建</h3>
-                                <p>建筑党、生电党、战斗党和平共处，一起开启全新的冒险篇章。</p>
-                            </div>
-                        </article>
+                <div class="feature-cards">
+                    <article class="feature-card">
+                        <span class="card-watermark" aria-hidden="true">01</span>
+                        <span class="feature-pill pill-sakura">战斗挑战</span>
+                        <h3>怪物强化</h3>
+                        <p>更高强度的野外怪物与进阶机制，让每一次外出探险与 Boss 战都更刺激带感。</p>
+                    </article>
+
+                    <article class="feature-card">
+                        <span class="card-watermark" aria-hidden="true">02</span>
+                        <span class="feature-pill pill-sky">锻造养成</span>
+                        <h3>装备强化</h3>
+                        <p>深度强化与成长词条体系，亲手打造一套独一无二、陪伴长久的毕业神装。</p>
+                    </article>
+
+                    <article class="feature-card">
+                        <span class="card-watermark" aria-hidden="true">03</span>
+                        <span class="feature-pill pill-indigo">远程火力</span>
+                        <h3>枪械系统</h3>
+                        <p>多款热兵器与弹药搭配，在方块世界里体验畅快淋漓的远程火力压制。</p>
+                    </article>
+
+                    <article class="feature-card">
+                        <span class="card-watermark" aria-hidden="true">04</span>
+                        <span class="feature-pill pill-sakura">贴身伙伴</span>
+                        <h3>妖精女仆</h3>
+                        <p>可爱又实用的专属帮手，陪你一起跑图冒险、协助采集与守护家园日常。</p>
+                    </article>
+
+                    <article class="feature-card">
+                        <span class="card-watermark" aria-hidden="true">05</span>
+                        <span class="feature-pill pill-sky">红石自动化</span>
+                        <h3>生电科技</h3>
+                        <p>更有“生电大佬”<s>（划掉）</s>带你玩转自动化红石机械与高效率资源产线。</p>
+                    </article>
+
+                    <article class="feature-card">
+                        <span class="card-watermark" aria-hidden="true">06</span>
+                        <span class="feature-pill pill-indigo">温暖社区</span>
+                        <h3>多元共建</h3>
+                        <p>建筑党、生电党、战斗党和谐相处，在同一个世界里留下彼此的方块回忆。</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- 03 / 风光画册（画册白框装裱 + 胶片条） -->
+        <section class="section" id="gallery" aria-labelledby="galleryHeading">
+            <div class="container">
+                <div class="section-head">
+                    <div>
+                        <div class="chapter-tag">
+                            <span class="chapter-num">03</span>
+                            <span class="chapter-en">GALLERY</span>
+                        </div>
+                        <h2 id="galleryHeading">服务器风光画册</h2>
                     </div>
-                </section>
+                    <p class="section-desc">每一帧都是玩家在服务器里亲手搭建的真实实景</p>
+                </div>
 
-                <section class="panel gallery-panel" aria-labelledby="galleryHeading">
-                    <div class="panel-heading">
-                        <h2 id="galleryHeading"><i class="fas fa-images" aria-hidden="true"></i>服务器风光</h2>
-                        <span class="gallery-counter" id="galleryCounter">1 / 6</span>
-                    </div>
-
+                <div class="artbook-frame">
                     <div class="gallery-stage" id="galleryStage" role="region" aria-roledescription="carousel" aria-label="服务器风光展示">
                         <div class="gallery-slides" id="gallerySlides">
                             <figure class="gallery-item" data-index="0" data-caption="樱花初音与红鸟居" data-full="./images/server/1.webp">
@@ -208,97 +319,99 @@
                                 </picture>
                             </figure>
                         </div>
+                    </div>
 
-                        <div class="gallery-caption-bar">
-                            <span id="galleryCaption">樱花初音与红鸟居</span>
-                            <button type="button" class="gallery-zoom-hint" onclick="openLightbox()" aria-label="放大查看当前图片">
+                    <!-- 画册底部装裱栏（不遮挡画面本身） -->
+                    <div class="artbook-footer">
+                        <div class="artbook-caption-group">
+                            <span class="gallery-counter" id="galleryCounter">01 / 06</span>
+                            <span class="artbook-caption" id="galleryCaption">樱花初音与红鸟居</span>
+                        </div>
+                        <div class="artbook-controls">
+                            <button type="button" class="icon-btn" onclick="slideGallery(-1)" aria-label="上一张">
+                                <i class="fas fa-chevron-left" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" class="icon-btn" onclick="slideGallery(1)" aria-label="下一张">
+                                <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" class="zoom-btn" onclick="openLightbox()" aria-label="查看大图">
                                 <i class="fas fa-expand" aria-hidden="true"></i>
                                 <span>查看大图</span>
                             </button>
                         </div>
-
-                        <div class="gallery-controls">
-                            <button type="button" class="gallery-nav gallery-prev" onclick="slideGallery(-1)" aria-label="上一张">
-                                <i class="fas fa-chevron-left" aria-hidden="true"></i>
-                            </button>
-                            <button type="button" class="gallery-nav gallery-next" onclick="slideGallery(1)" aria-label="下一张">
-                                <i class="fas fa-chevron-right" aria-hidden="true"></i>
-                            </button>
-                        </div>
                     </div>
+                </div>
 
-                    <div class="gallery-thumbs" id="galleryDots" aria-label="选择风光图片"></div>
-                </section>
+                <div class="gallery-filmstrip" id="galleryDots" aria-label="选择风光图片"></div>
             </div>
+        </section>
 
-            <!-- 右侧：实时状态 + 快捷入口 -->
-            <aside class="sidebar-column">
-                <section class="panel status-panel" aria-labelledby="statusHeading">
-                    <div class="panel-heading">
-                        <h2 id="statusHeading"><i class="fas fa-signal" aria-hidden="true"></i>服务器状态</h2>
-                        <button type="button" class="refresh-btn" id="refreshStatusBtn" onclick="refreshAllServersStatus(true)" aria-label="刷新服务器状态" title="刷新服务器状态">
-                            <i class="fas fa-rotate-right" aria-hidden="true"></i>
-                        </button>
-                    </div>
-
-                    <div class="server-selectors" id="serverSelectors" role="tablist" aria-label="切换服务器节点"></div>
-
-                    <div id="motdContainer" class="motd-container" aria-live="polite">
-                        <div class="motd-loading">
-                            <div class="spinner" aria-hidden="true"></div>
-                            <span>正在探测服务器节点...</span>
+        <!-- 04 / 冒险指南 -->
+        <section class="section section-tinted" id="connect" aria-labelledby="connectHeading">
+            <div class="container">
+                <div class="section-head">
+                    <div>
+                        <div class="chapter-tag">
+                            <span class="chapter-num">04</span>
+                            <span class="chapter-en">ADVENTURE GUIDE</span>
                         </div>
+                        <h2 id="connectHeading">准备开启新冒险</h2>
                     </div>
-                </section>
+                    <p class="section-desc">下载对应平台客户端、进群申请白名单，或提前逛逛卫星地图</p>
+                </div>
 
-                <section class="panel actions-panel" aria-labelledby="quickLinksHeading">
-                    <div class="panel-heading">
-                        <h2 id="quickLinksHeading"><i class="fas fa-rocket" aria-hidden="true"></i>快速开始</h2>
-                    </div>
+                <div class="guide-grid">
+                    <button type="button" class="guide-card guide-sky" onclick="showDownloadOptions()">
+                        <div class="guide-card-top">
+                            <span class="guide-en">CLIENT DOWNLOAD</span>
+                            <span class="guide-arrow"><i class="fas fa-arrow-right" aria-hidden="true"></i></span>
+                        </div>
+                        <h3>Minecraft 客户端下载</h3>
+                        <p>提供 Android、iOS、Windows 多线路高速镜像，以及 Mac PlayCover 安装教程。</p>
+                    </button>
 
-                    <div class="quick-actions">
-                        <button type="button" class="quick-card quick-download" onclick="showDownloadOptions()">
-                            <span class="quick-card-icon"><i class="fas fa-download" aria-hidden="true"></i></span>
-                            <span class="quick-card-body">
-                                <strong>Minecraft 客户端下载</strong>
-                                <small>Android / iOS / Windows 多线路镜像</small>
-                            </span>
-                            <i class="fas fa-arrow-right quick-arrow" aria-hidden="true"></i>
-                        </button>
+                    <a href="https://qq.msfxp.top" target="_blank" rel="noopener noreferrer" class="guide-card guide-sakura">
+                        <div class="guide-card-top">
+                            <span class="guide-en">QQ COMMUNITY</span>
+                            <span class="guide-arrow"><i class="fas fa-arrow-right" aria-hidden="true"></i></span>
+                        </div>
+                        <h3>加入 QQ 交流群</h3>
+                        <p>申请服务器白名单、获取更新公告，和大家一起交流建筑灵感与生电思路。</p>
+                    </a>
 
-                        <a href="https://qq.msfxp.top" target="_blank" rel="noopener noreferrer" class="quick-card quick-qq">
-                            <span class="quick-card-icon"><i class="fas fa-users" aria-hidden="true"></i></span>
-                            <span class="quick-card-body">
-                                <strong>加入 QQ 交流群</strong>
-                                <small>申请白名单、获取公告与最新动态</small>
-                            </span>
-                            <i class="fas fa-arrow-right quick-arrow" aria-hidden="true"></i>
-                        </a>
-
-                        <a href="http://map.msfxp.top" target="_blank" rel="noopener noreferrer" class="quick-card quick-center">
-                            <span class="quick-card-icon"><i class="fas fa-map-location-dot" aria-hidden="true"></i></span>
-                            <span class="quick-card-body">
-                                <strong>个人中心 / 卫星地图</strong>
-                                <small>查看世界概览与玩家数据</small>
-                            </span>
-                            <i class="fas fa-arrow-right quick-arrow" aria-hidden="true"></i>
-                        </a>
-                    </div>
-                </section>
-            </aside>
-        </div>
+                    <a href="http://map.msfxp.top" target="_blank" rel="noopener noreferrer" class="guide-card guide-indigo">
+                        <div class="guide-card-top">
+                            <span class="guide-en">PLAYER PORTAL</span>
+                            <span class="guide-arrow"><i class="fas fa-arrow-right" aria-hidden="true"></i></span>
+                        </div>
+                        <h3>个人中心 / 卫星地图</h3>
+                        <p>俯瞰 MSFXP 世界全貌、查看地标坐标与个人账号信息。</p>
+                    </a>
+                </div>
+            </div>
+        </section>
     </main>
 
-    <!-- 页脚 -->
+    <!-- 清爽页脚 -->
     <footer class="site-footer">
-        <div class="footer-inner">
-            <span>Copyright © 2019-<span id="copyrightYear">2026</span> <a href="https://github.com/yuexps/MSFXP-Web" target="_blank" rel="noopener noreferrer">MSFXP</a></span>
-            <span class="footer-sep" aria-hidden="true">·</span>
-            <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">渝ICP备2024024496号-1</a>
+        <div class="container footer-inner">
+            <div class="footer-brand">
+                <picture>
+                    <source srcset="./images/Logo.webp" type="image/webp">
+                    <img src="./images/Logo.png" alt="" width="24" height="24" class="footer-logo">
+                </picture>
+                <strong>MSFXP</strong>
+                <span class="footer-motto">—— 为热爱而生！</span>
+            </div>
+            <div class="footer-links">
+                <span>Copyright © 2019–<span id="copyrightYear">2026</span> <a href="https://github.com/yuexps/MSFXP-Web" target="_blank" rel="noopener noreferrer">MSFXP</a></span>
+                <span class="footer-sep" aria-hidden="true">·</span>
+                <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">渝ICP备2024024496号-1</a>
+            </div>
         </div>
     </footer>
 
-    <!-- 图片灯箱 -->
+    <!-- 全屏灯箱 -->
     <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="服务器风光大图预览" aria-hidden="true">
         <button type="button" class="lightbox-close" onclick="closeLightbox()" aria-label="关闭大图">
             <i class="fas fa-xmark" aria-hidden="true"></i>
@@ -315,7 +428,7 @@
         </button>
     </div>
 
-    <!-- 全局 Toast 容器 -->
+    <!-- Toast 容器 -->
     <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
     <script src="js/hello.js" defer></script>

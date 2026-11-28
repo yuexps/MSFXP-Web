@@ -7,6 +7,8 @@ const SITE_CONFIG = {
     fetchTimeoutMs: 4500,
     galleryIntervalMs: 5500,
     defaultVersion: '1.26.60',
+    // 网易版联机房间实时接口（由 NEMCBridge Webhook 推送到 Cloudflare Worker）
+    neteaseRoomApi: 'https://msfxp.ucket.top/api/netease/room',
     servers: [
         {
             id: 'main-nethernet',
@@ -69,6 +71,17 @@ let galleryTimer = null;
 let statusTimer = null;
 let lastUpdatedAt = null;
 let isRefreshingStatus = false;
+let neteaseRoomState = {
+    status: 'loading', // loading | online | offline
+    online: false,
+    roomId: '',
+    roomName: '樱花庄',
+    hasPassword: false,
+    password: '',
+    players: 0,
+    maxPlayers: 0,
+    updatedAt: null
+};
 
 // ==================== 工具函数 ====================
 function escapeHtml(value) {
@@ -247,6 +260,138 @@ async function fetchServerStatus(server) {
     return queryRakNetServer(server);
 }
 
+async function fetchNeteaseRoomStatus() {
+    if (!SITE_CONFIG.neteaseRoomApi) return;
+    try {
+        const resp = await fetchWithTimeout(SITE_CONFIG.neteaseRoomApi, { mode: 'cors', cache: 'no-store' });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+
+        const roomId = data.room_id ? String(data.room_id) : (data.roomId ? String(data.roomId) : '');
+        const isOnline = Boolean(data.online) && Boolean(roomId);
+        neteaseRoomState = {
+            status: isOnline ? 'online' : 'offline',
+            online: isOnline,
+            roomId,
+            roomName: stripMcFormat(data.room_name || data.roomName || data.server_name || '樱花庄'),
+            hasPassword: Boolean(data.has_password ?? data.hasPassword),
+            password: String(data.password || ''),
+            players: Number(data.players ?? 0),
+            maxPlayers: Number(data.max_players ?? data.maxPlayers ?? 0),
+            updatedAt: data.updated_at || data.updatedAt || null
+        };
+    } catch {
+        neteaseRoomState = {
+            ...neteaseRoomState,
+            status: 'offline',
+            online: false,
+            roomId: ''
+        };
+    }
+    renderNeteaseRoom();
+}
+
+function renderNeteaseRoom() {
+    const dot = document.getElementById('neteaseStatusDot');
+    const body = document.getElementById('neteaseRoomBody');
+    const heroText = document.getElementById('heroNeteaseRoomText');
+    const heroCopyBtn = document.getElementById('heroNeteaseCopyBtn');
+
+    if (dot) {
+        dot.className = `status-dot ${neteaseRoomState.status === 'online' ? 'is-online' : (neteaseRoomState.status === 'loading' ? 'is-loading' : 'is-offline')}`;
+    }
+
+    if (neteaseRoomState.online && neteaseRoomState.roomId) {
+        if (heroText) heroText.textContent = `房间号 ${neteaseRoomState.roomId}`;
+        if (heroCopyBtn) heroCopyBtn.disabled = false;
+
+        if (body) {
+            const passHtml = neteaseRoomState.hasPassword
+                ? (neteaseRoomState.password
+                    ? `<button type="button" class="netease-pass-pill" onclick="copyText('${escapeHtml(neteaseRoomState.password)}', '已复制房间密码')" title="点击复制密码"><i class="fas fa-lock" aria-hidden="true"></i> 密码: ${escapeHtml(neteaseRoomState.password)}</button>`
+                    : `<span class="netease-pass-pill"><i class="fas fa-lock" aria-hidden="true"></i> 需密码（进群查看）</span>`)
+                : `<span class="netease-pass-pill"><i class="fas fa-lock-open" aria-hidden="true"></i> 无密码公开</span>`;
+
+            const updatedLabel = neteaseRoomState.updatedAt
+                ? formatTime(new Date(neteaseRoomState.updatedAt))
+                : formatTime(lastUpdatedAt);
+
+            body.innerHTML = `
+                <div class="netease-room-id-row">
+                    <div class="netease-room-id-wrap">
+                        <span class="netease-room-name">${escapeHtml(neteaseRoomState.roomName)} · 房间号</span>
+                        <code class="netease-room-code">${escapeHtml(neteaseRoomState.roomId)}</code>
+                    </div>
+                    <button type="button" class="dock-copy-btn" onclick="copyNeteaseRoomId()">
+                        <i class="fas fa-copy" aria-hidden="true"></i>
+                        <span>复制房间号</span>
+                    </button>
+                </div>
+                <div class="netease-room-meta">
+                    ${passHtml}
+                    <span>${neteaseRoomState.maxPlayers > 0 ? `房间 ${neteaseRoomState.players}/${neteaseRoomState.maxPlayers} · ` : ''}推送于 ${escapeHtml(updatedLabel)}</span>
+                </div>
+            `;
+        }
+        return;
+    }
+
+    if (heroText) {
+        heroText.textContent = neteaseRoomState.status === 'loading' ? '同步房间号中...' : '暂未开房';
+    }
+    if (heroCopyBtn) heroCopyBtn.disabled = true;
+
+    if (body) {
+        body.innerHTML = `
+            <span class="netease-placeholder">
+                ${neteaseRoomState.status === 'loading'
+                    ? '正在获取网易版房间号...'
+                    : '当前暂无在线网易版房间，开房后将自动实时同步房间号。'}
+            </span>
+        `;
+    }
+}
+
+function copyNeteaseRoomId() {
+    if (!neteaseRoomState.online || !neteaseRoomState.roomId) {
+        showToast('当前网易版房间未开启', 'info');
+        return;
+    }
+    copyText(neteaseRoomState.roomId, `已复制网易版房间号：${neteaseRoomState.roomId}`);
+}
+
+function showNeteaseGuide() {
+    const roomHint = neteaseRoomState.online && neteaseRoomState.roomId
+        ? `（当前在线房间号：<code>${escapeHtml(neteaseRoomState.roomId)}</code>）`
+        : '';
+
+    const bodyHtml = `
+        <p style="font-size:0.86rem;color:var(--ink-soft)">通过 <strong>NEMCBridge</strong> 桥接服务，网易版《我的世界》玩家也可以直接进入 MSFXP 国际服生存世界，无需额外安装国际版客户端。</p>
+        <div class="netease-guide-steps">
+            <div class="netease-guide-step">
+                <span class="step-num">1</span>
+                <div>打开网易版《我的世界》，依次点击 <strong>开始游戏 → 联机玩法 → 本地联机</strong>。</div>
+            </div>
+            <div class="netease-guide-step">
+                <span class="step-num">2</span>
+                <div>在搜索框输入官网实时显示的 <strong>房间号</strong>${roomHint}即可加入。</div>
+            </div>
+            <div class="netease-guide-step">
+                <span class="step-num">3</span>
+                <div>加入房间后即可直接跨服进入 MSFXP 生存世界；如房间设置了白名单或密码，请先加入 QQ 交流群获取。</div>
+            </div>
+        </div>
+        <div class="netease-friend-tip">
+            <div><i class="fas fa-user-plus" aria-hidden="true" style="color:var(--sakura);margin-right:6px"></i>为了方便快速找到房间，推荐直接添加 <strong>MSFXP樱花庄</strong> 为好友！</div>
+            <button type="button" class="dock-copy-btn" onclick="copyText('MSFXP樱花庄', '已复制好友名称：MSFXP樱花庄')">
+                <i class="fas fa-copy" aria-hidden="true"></i>
+                <span>复制名称</span>
+            </button>
+        </div>
+    `;
+    openModal('neteaseGuideModal', '网易版如何加入 MSFXP', bodyHtml);
+}
+
 async function refreshAllServersStatus(showFeedback = false) {
     if (isRefreshingStatus) return;
     isRefreshingStatus = true;
@@ -255,8 +400,9 @@ async function refreshAllServersStatus(showFeedback = false) {
     if (refreshBtn) refreshBtn.classList.add('is-spinning');
 
     try {
-        await Promise.all(
-            serverStates.map(async (server, idx) => {
+        await Promise.all([
+            fetchNeteaseRoomStatus(),
+            ...serverStates.map(async (server, idx) => {
                 try {
                     const data = await fetchServerStatus(server);
                     server.status = 'online';
@@ -279,7 +425,7 @@ async function refreshAllServersStatus(showFeedback = false) {
                 renderServerSelectors();
                 updateHeroBadge();
             })
-        );
+        ]);
 
         lastUpdatedAt = new Date();
 
@@ -392,66 +538,62 @@ function renderCurrentServerCard() {
     if (server.status === 'online' && server.data) {
         const d = server.data;
         const pct = d.players.max > 0 ? Math.min(100, Math.round((d.players.online / d.players.max) * 100)) : 0;
-        const pingClass = d.delay == null ? '' : (d.delay < 80 ? 'ping-good' : d.delay < 180 ? 'ping-mid' : 'ping-bad');
 
         container.innerHTML = `
-            <div class="status-summary">
-                <div class="status-title-row">
-                    <div class="motd-title">
-                        <span class="status-dot is-online" aria-hidden="true"></span>
-                        <span>${escapeHtml(d.motd)}</span>
-                    </div>
-                    <span class="status-pill online">在线</span>
+            <div class="telemetry-hero-row">
+                <div class="telemetry-name">
+                    <span class="status-dot is-online" aria-hidden="true"></span>
+                    <span>${escapeHtml(d.motd)}</span>
                 </div>
-
-                <div class="address-box">
-                    <code class="address-code">${escapeHtml(address)}</code>
-                    <button type="button" class="copy-inline-btn" onclick="copyText('${escapeHtml(address)}', '已复制服务器地址：${escapeHtml(address)}')">
-                        <i class="fas fa-copy" aria-hidden="true"></i>复制
-                    </button>
-                </div>
-
-                <div class="motd-meta-tags">
-                    <span class="meta-tag">MCBE ${escapeHtml(d.version)}</span>
-                    <span class="meta-tag">Protocol ${escapeHtml(d.protocol)}</span>
-                    ${server.type === 'nethernet' ? '<span class="meta-tag">NetherNet · 智能多线</span>' : ''}
+                <div class="telemetry-player-big" aria-label="在线人数">
+                    <strong>${d.players.online}</strong>
+                    <span>/ ${d.players.max}</span>
                 </div>
             </div>
 
-            ${server.note ? `<div class="server-note"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><span>${escapeHtml(server.note)}</span></div>` : ''}
+            <div class="player-progress" aria-hidden="true">
+                <div class="player-progress-fill" style="width:${pct}%"></div>
+            </div>
 
-            <div class="motd-stats-grid">
-                <div class="stat-tile">
-                    <span class="stat-label"><i class="fas fa-users" aria-hidden="true"></i>在线人数</span>
-                    <span class="stat-value">${d.players.online} / ${d.players.max}</span>
-                    <div class="player-progress"><div class="player-progress-fill" style="width:${pct}%"></div></div>
+            <div class="telemetry-spec-list">
+                <div class="spec-item">
+                    <span class="spec-label">游戏版本</span>
+                    <span class="spec-value is-mono">MCBE ${escapeHtml(d.version)}</span>
                 </div>
-                <div class="stat-tile">
-                    <span class="stat-label"><i class="fas fa-gauge-high" aria-hidden="true"></i>探测延迟</span>
-                    <span class="stat-value ${pingClass}">${d.delay != null ? `${d.delay} ms` : '-'}</span>
+                <div class="spec-item">
+                    <span class="spec-label">接入线路</span>
+                    <span class="spec-value is-good" title="IPv6 直连 + 济南/重庆三线 + 海外自动选路">IPv6 + 多线选路</span>
                 </div>
-                <div class="stat-tile">
-                    <span class="stat-label"><i class="fas fa-gamepad" aria-hidden="true"></i>游戏模式</span>
-                    <span class="stat-value">${escapeHtml(d.gamemode)}</span>
+                <div class="spec-item">
+                    <span class="spec-label">游戏模式</span>
+                    <span class="spec-value">${escapeHtml(d.gamemode)}</span>
                 </div>
-                <div class="stat-tile">
-                    <span class="stat-label"><i class="fas fa-map" aria-hidden="true"></i>当前世界</span>
-                    <span class="stat-value" title="${escapeHtml(d.levelname)}">${escapeHtml(d.levelname)}</span>
+                <div class="spec-item">
+                    <span class="spec-label">协议 / 世界</span>
+                    <span class="spec-value is-mono" title="Protocol ${escapeHtml(d.protocol)} · ${escapeHtml(d.levelname)}">P${escapeHtml(d.protocol)} · NetherNet</span>
                 </div>
             </div>
 
-            <div class="status-card-actions">
-                <button type="button" class="btn btn-primary" onclick="joinServer(${currentServerIndex})">
-                    <i class="fas fa-gamepad" aria-hidden="true"></i>
-                    <span>加入服务器</span>
+            <div class="telemetry-addr-bar">
+                <code>${escapeHtml(address)}</code>
+                <button type="button" class="dock-copy-btn" onclick="copyText('${escapeHtml(address)}', '已复制服务器地址：${escapeHtml(address)}')">
+                    <i class="fas fa-copy" aria-hidden="true"></i>
+                    <span>复制</span>
                 </button>
-                <button type="button" class="btn btn-glass" onclick="copyText('${escapeHtml(server.ip)}', '已复制地址，端口为 ${escapeHtml(server.port)}')" title="仅复制域名/IP">
+            </div>
+
+            <div class="telemetry-actions">
+                <button type="button" class="btn-primary" onclick="joinServer(${currentServerIndex})">
+                    <i class="fas fa-paper-plane" aria-hidden="true"></i>
+                    <span>启动游戏并加入</span>
+                </button>
+                <button type="button" class="btn-soft" onclick="copyText('${escapeHtml(server.ip)}', '已复制地址，端口为 ${escapeHtml(server.port)}')" title="仅复制域名">
                     <i class="fas fa-link" aria-hidden="true"></i>
                 </button>
             </div>
 
             <div class="status-live-footer">
-                <span><i class="fas fa-bolt" aria-hidden="true"></i> 每 ${Math.round(SITE_CONFIG.refreshIntervalMs / 1000)} 秒自动同步</span>
+                <span>每 ${Math.round(SITE_CONFIG.refreshIntervalMs / 1000)} 秒同步</span>
                 <span>更新于 ${formatTime(lastUpdatedAt)}</span>
             </div>
         `;
@@ -459,35 +601,32 @@ function renderCurrentServerCard() {
     }
 
     container.innerHTML = `
-        <div class="status-summary">
-            <div class="status-title-row">
-                <div class="motd-title">
-                    <span class="status-dot is-offline" aria-hidden="true"></span>
-                    <span>${escapeHtml(server.serverName)}</span>
-                </div>
-                <span class="status-pill offline">暂未响应</span>
+        <div class="telemetry-hero-row">
+            <div class="telemetry-name">
+                <span class="status-dot is-offline" aria-hidden="true"></span>
+                <span>${escapeHtml(server.serverName)}</span>
             </div>
-
-            <div class="address-box">
-                <code class="address-code">${escapeHtml(address)}</code>
-                <button type="button" class="copy-inline-btn" onclick="copyText('${escapeHtml(address)}', '已复制服务器地址：${escapeHtml(address)}')">
-                    <i class="fas fa-copy" aria-hidden="true"></i>复制
-                </button>
-            </div>
-
-            <p class="offline-hint">
-                当前节点状态暂不可达（可能处于维护或浏览器跨域限制），你仍可复制地址或在游戏内直接尝试连接。
-            </p>
+            <span class="status-kicker">OFFLINE</span>
         </div>
 
-        ${server.note ? `<div class="server-note"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><span>${escapeHtml(server.note)}</span></div>` : ''}
+        <p class="offline-hint">
+            当前节点暂未响应，你仍可复制地址或在游戏内直接尝试连接。
+        </p>
 
-        <div class="status-card-actions">
-            <button type="button" class="btn btn-primary" onclick="joinServer(${currentServerIndex})">
-                <i class="fas fa-gamepad" aria-hidden="true"></i>
+        <div class="telemetry-addr-bar">
+            <code>${escapeHtml(address)}</code>
+            <button type="button" class="dock-copy-btn" onclick="copyText('${escapeHtml(address)}', '已复制服务器地址：${escapeHtml(address)}')">
+                <i class="fas fa-copy" aria-hidden="true"></i>
+                <span>复制</span>
+            </button>
+        </div>
+
+        <div class="telemetry-actions">
+            <button type="button" class="btn-primary" onclick="joinServer(${currentServerIndex})">
+                <i class="fas fa-paper-plane" aria-hidden="true"></i>
                 <span>尝试加入</span>
             </button>
-            <button type="button" class="btn btn-glass" onclick="refreshAllServersStatus(true)">
+            <button type="button" class="btn-soft" onclick="refreshAllServersStatus(true)" aria-label="重新探测">
                 <i class="fas fa-rotate-right" aria-hidden="true"></i>
             </button>
         </div>
@@ -555,7 +694,9 @@ function joinServer(preferredIndex) {
         const isRec = idx === recIdx;
         const address = `${server.ip}:${server.port}`;
         const statusText = server.status === 'online'
-            ? `<span class="ping-good"><i class="fas fa-circle" style="font-size:0.55rem"></i> 在线${server.delay != null ? ` · ${server.delay} ms` : ''}</span>`
+            ? (server.type === 'nethernet'
+                ? `<span class="ping-good"><i class="fas fa-circle" style="font-size:0.55rem"></i> 在线 · 自动选择最低延迟线路</span>`
+                : `<span class="ping-good"><i class="fas fa-circle" style="font-size:0.55rem"></i> 在线${server.delay != null ? ` · ${server.delay} ms` : ''}</span>`)
             : `<span style="color:var(--text-muted)">待连接</span>`;
 
         return `
@@ -588,7 +729,7 @@ function joinServer(preferredIndex) {
     openModal(
         'serverSelectModal',
         serverStates.length > 1 ? '选择节点加入服务器' : '加入 MSFXP 服务器',
-        `<p style="font-size:0.86rem;color:var(--text-secondary)">点击“启动”会自动呼起 Minecraft 基岩版添加服务器；如未自动打开，可复制地址手动添加（地址：<code>${escapeHtml(serverStates[recIdx]?.ip || '')}</code>，端口：<code>${escapeHtml(serverStates[recIdx]?.port || '')}</code>）。</p>${optionsHtml}`
+        `<p style="font-size:0.86rem;color:var(--ink-soft)">点击“启动”会自动呼起 Minecraft 基岩版添加服务器；如未自动打开，可复制地址手动添加（地址：<code>${escapeHtml(serverStates[recIdx]?.ip || '')}</code>，端口：<code>${escapeHtml(serverStates[recIdx]?.port || '')}</code>）。</p>${optionsHtml}`
     );
 }
 
@@ -764,7 +905,11 @@ function updateGallery() {
     ensureSlideImageLoaded(slides[(currentSlide + 1) % slides.length]);
 
     slidesTrack.style.transform = `translateX(-${currentSlide * 100}%)`;
-    if (counter) counter.textContent = `${currentSlide + 1} / ${slides.length}`;
+    if (counter) {
+        const cur = String(currentSlide + 1).padStart(2, '0');
+        const tot = String(slides.length).padStart(2, '0');
+        counter.textContent = `${cur} / ${tot}`;
+    }
     if (captionEl) captionEl.textContent = slides[currentSlide].dataset.caption || '';
 
     document.querySelectorAll('.gallery-thumb').forEach((thumb, idx) => {
@@ -828,6 +973,14 @@ document.addEventListener('keydown', (e) => {
 });
 
 document.addEventListener('DOMContentLoaded', () => {
+    // 顶部导航滚动吸顶态
+    const siteHeader = document.getElementById('siteHeader');
+    if (siteHeader) {
+        const syncHeader = () => siteHeader.classList.toggle('is-scrolled', window.scrollY > 24);
+        syncHeader();
+        window.addEventListener('scroll', syncHeader, { passive: true });
+    }
+
     // 动态更新页脚年份
     const yearEl = document.getElementById('copyrightYear');
     if (yearEl) {
@@ -872,6 +1025,8 @@ window.copyText = copyText;
 window.switchServer = switchServer;
 window.refreshAllServersStatus = refreshAllServersStatus;
 window.copyCurrentServerAddress = copyCurrentServerAddress;
+window.copyNeteaseRoomId = copyNeteaseRoomId;
+window.showNeteaseGuide = showNeteaseGuide;
 window.joinServer = joinServer;
 window.launchMinecraft = launchMinecraft;
 window.showDownloadOptions = showDownloadOptions;

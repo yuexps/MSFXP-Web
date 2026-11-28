@@ -86,7 +86,7 @@
             audioBtn.title = '点击暂停背景音乐';
             audioBtn.setAttribute('aria-label', '暂停背景音乐');
             audioBtn.classList.add('audio-playing');
-            if (audioLabel) audioLabel.textContent = '播放中';
+            if (audioLabel) audioLabel.textContent = 'ON';
         } else {
             audioIcon.className = 'fas fa-music';
             audioBtn.title = '点击播放背景音乐';
