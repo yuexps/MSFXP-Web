@@ -1,951 +1,884 @@
-document.addEventListener('DOMContentLoaded', function() {
-    // 记录开始时间
-    const loadStartTime = performance.now();
-    const MIN_LOADING_TIME = 800; // 最小显示时间 800ms
-    const MAX_LOADING_TIME = 5000; // 最大显示时间 5秒
-    
-    // 初始化加载动画
-    initLoadingAnimation();
-    
-    // 初始化懒加载
-    initLazyLoading();
-    
-    // 初始化加载进度
-    initLoadingProgress();
-    
-    // 初始化音频控制
-    if (typeof initAudioControl === 'function') {
-        initAudioControl();
-    }
-    
-    let resourcesLoaded = false;
-    let timeoutReached = false;
-    
-    // 监听页面加载完成事件
-    window.addEventListener('load', function() {
-        resourcesLoaded = true;
-        updateLoadingProgress(100, '加载完成');
-        checkLoadingComplete();
-    });
-    
-    // 超时机制 - 防止加载时间过长
-    setTimeout(() => {
-        timeoutReached = true;
-        if (!resourcesLoaded) {
-            console.log('加载超时，强制完成加载动画');
-            updateLoadingProgress(100, '加载完成');
-        }
-        checkLoadingComplete();
-    }, MAX_LOADING_TIME);
-    
-    function checkLoadingComplete() {
-        const currentTime = performance.now();
-        const elapsedTime = currentTime - loadStartTime;
-        
-        if ((resourcesLoaded || timeoutReached) && elapsedTime >= MIN_LOADING_TIME) {
-            // 如果资源已加载且达到最小显示时间，立即完成
-            finishLoadingAnimation();
-        } else if (resourcesLoaded || timeoutReached) {
-            // 如果资源已加载但未达到最小显示时间，延迟完成
-            const remainingTime = MIN_LOADING_TIME - elapsedTime;
-            setTimeout(finishLoadingAnimation, remainingTime);
-        }
-    }
-    
-    const servers = [
+/**
+ * MSFXP 服务器官网核心脚本
+ * 统一配置区：如需修改服务器节点、版本或下载地址，只需编辑下方 SITE_CONFIG 即可。
+ */
+const SITE_CONFIG = {
+    refreshIntervalMs: 15000, // 实时轮询间隔（页面切到后台自动暂停，切回立即刷新）
+    fetchTimeoutMs: 4500,
+    galleryIntervalMs: 5500,
+    defaultVersion: '1.26.60',
+    servers: [
         {
-            name: "测试Test",
-            ip: "play.easecation.net",
-            port: "19132",
-            delay: 999,
-            status: "unknown"
+            id: 'main-nethernet',
+            name: '智能多线节点',
+            serverName: 'MSFXP Survival',
+            ip: 'msfxp.ucket.top',
+            port: '443',
+            type: 'nethernet', // 通过 https://{ip}:{port}/v1/join 直查 NetherNet 状态
+            badge: 'IPv6 + 多线自动选路'
+        }
+    ],
+    downloads: {
+        android: {
+            title: 'Android 版',
+            version: 'Minecraft 1.20.15.01 APK',
+            icon: 'fab fa-android',
+            desc: '适用于 Android 设备，安装后可直接运行。安装前请确认已开启“允许安装未知来源应用”。',
+            links: [
+                { name: '加速镜像线路 1', url: 'https://github.akams.cn/https://github.com/yuexps/MSFXP-Web/releases/download/Minecraft/Android.Minecraft_1.20.15.01.APK' },
+                { name: '加速镜像线路 2', url: 'https://tvv.tw/https://github.com/yuexps/MSFXP-Web/releases/download/Minecraft/Android.Minecraft_1.20.15.01.APK' },
+                { name: '加速镜像线路 3', url: 'https://ghfast.top/https://github.com/yuexps/MSFXP-Web/releases/download/Minecraft/Android.Minecraft_1.20.15.01.APK' }
+            ]
         },
-        {
-            name: "南方节点",
-            ip: "s2.msfxp.top",
-            port: "19125",
-            delay: 999,
-            status: "unknown"
+        ios: {
+            title: 'iOS 版',
+            version: 'Minecraft 1.20.13 IPA',
+            icon: 'fab fa-apple',
+            desc: '适用于 iPhone / iPad 设备，需配合 AltStore、SideStore 或巨魔等签名工具安装。',
+            links: [
+                { name: '加速镜像线路 1', url: 'https://github.akams.cn/https://github.com/yuexps/MSFXP-Web/releases/download/Minecraft/iOS.Minecraft_1.20.13.ipa' },
+                { name: '加速镜像线路 2', url: 'https://tvv.tw/https://github.com/yuexps/MSFXP-Web/releases/download/Minecraft/iOS.Minecraft_1.20.13.ipa' },
+                { name: '加速镜像线路 3', url: 'https://ghfast.top/https://github.com/yuexps/MSFXP-Web/releases/download/Minecraft/iOS.Minecraft_1.20.13.ipa' }
+            ]
         },
-        {
-            name: "日本节点",
-            ip: "s3.msfxp.top",
-            port: "19125",
-            delay: 999,
-            status: "unknown"
-        }
-    ];
-    
-    // 初始化轮播图
-    initGallery();
-    
-    // 使服务器数据全局可访问
-    window.servers = servers;
-    
-    // 检测Mac设备，设置全局变量
-    window.isMacDevice = detectDevice().mac;
-    
-    let currentServerIndex = 0;
-    
-    const motdContainer = document.getElementById('motdContainer');
-    
-    motdContainer.innerHTML = `
-        <div class="motd-loading">
-            <i class="fas fa-spinner fa-spin"></i>
-            <div>正在连接服务器...</div>
-        </div>
-    `;
-    
-    // 同时获取所有服务器的状态
-    fetchAllServersStatus();
-    
-    // 设置定时刷新
-    setInterval(fetchAllServersStatus, 60000);
-    
-    // 获取服务器状态的函数，支持主API和备用API
-    async function fetchServerStatus(ip, port) {
-        const primaryApiUrl = `https://motd.minebbs.com/api/status?ip=${ip}&port=${port}`;
-        const fallbackApiUrl = `https://motdbe.blackbe.work/api?host=${ip}:${port}`;
-        
-        try {
-            // 首先尝试主 API
-            const response = await fetch(primaryApiUrl);
-            if (!response.ok) {
-                throw new Error('主API响应错误');
-            }
-            const data = await response.json();
-            
-            // 转换数据格式以保持兼容性
-            return {
-                host: `${ip}:${port}`,
-                status: data.status,
-                motd: data.motd || data.pureMotd || "未知",
-                delay: data.delay || 999,
-                version: data.version,
-                players: data.players || { online: "0", max: "0" },
-                gamemode: data.gamemode || "Unknown",
-                protocol: data.protocol,
-                levelname: data.levelname || ""
-            };
-        } catch (error) {
-            console.log(`主API失败，尝试备用API: ${error.message}`);
-            
-            try {
-                // 使用备用 API
-                const response = await fetch(fallbackApiUrl);
-                if (!response.ok) {
-                    throw new Error('备用API响应错误');
-                }
-                const data = await response.json();
-                return data;
-            } catch (fallbackError) {
-                console.error(`所有API都失败了:`, fallbackError);
-                throw new Error('所有API都无法访问');
-            }
+        windows: {
+            title: 'Windows 版',
+            version: 'Minecraft 1.20.15 UWP 应用包',
+            icon: 'fab fa-windows',
+            desc: '适用于 Windows 10 / 11 系统，下载后右键安装包选择“安装”，或通过正版启动器更新至最新版本。',
+            links: [
+                { name: '加速镜像线路 1', url: 'https://github.akams.cn/https://github.com/yuexps/MSFXP-Web/releases/download/Minecraft/Windows.MinecraftUWP_1.20.15.Appx' },
+                { name: '加速镜像线路 2', url: 'https://tvv.tw/https://github.com/yuexps/MSFXP-Web/releases/download/Minecraft/Windows.MinecraftUWP_1.20.15.Appx' },
+                { name: '加速镜像线路 3', url: 'https://ghfast.top/https://github.com/yuexps/MSFXP-Web/releases/download/Minecraft/Windows.MinecraftUWP_1.20.15.Appx' }
+            ]
         }
     }
-    
-    // 同时获取所有服务器的状态
-    function fetchAllServersStatus() {
-        // 重置服务器状态
-        servers.forEach(server => {
-            server.status = "unknown";
-        });
-        
-        // 获取全部服务器的状态
-        const fetchPromises = servers.map((server, index) => {
-            return fetchServerStatus(server.ip, server.port)
-                .then(data => {
-                    servers[index].delay = data.delay || 999;
-                    servers[index].status = "online";
-                    servers[index].data = data;
-                    return data;
-                })
-                .catch(error => {
-                    console.error(`获取服务器 ${server.ip}:${server.port} 状态失败:`, error);
-                    servers[index].delay = 999;
-                    servers[index].status = "offline";
-                    return null;
-                });
-        });
-        
-        // 等待所有请求完成
-        Promise.all(fetchPromises).then(() => {
-            // 查找延迟最低的在线服务器
-            let lowestDelayIndex = -1;
-            let lowestDelay = 999999;
-            
-            for (let i = 0; i < servers.length; i++) {
-                if (servers[i].status === "online" && servers[i].delay < lowestDelay) {
-                    lowestDelay = servers[i].delay;
-                    lowestDelayIndex = i;
-                }
-            }
-            
-            // 如果找到在线服务器，显示延迟最低的
-            if (lowestDelayIndex >= 0) {
-                currentServerIndex = lowestDelayIndex;
-                updateMotdDisplay(servers[lowestDelayIndex].data, servers[lowestDelayIndex], servers);
-            } else {
-                // 如果所有服务器都离线，显示离线状态
-                displayOfflineStatus(servers[0]);
-            }
-        });
-    }
-    
-    window.switchServer = function(index) {
-        if (index >= 0 && index < servers.length) {
-            currentServerIndex = index;
-            
-            if (servers[index].status === "online" && servers[index].data) {
-                // 如果已经有数据，直接显示
-                updateMotdDisplay(servers[index].data, servers[index], servers);
-            } else if (servers[index].status === "offline") {
-                // 如果已知离线，显示离线状态
-                displayOfflineStatus(servers[index]);
-            } else {
-                // 如果状态未知，重新获取
-                
-                // 显示加载状态
-                motdContainer.innerHTML = `
-                    <div class="motd-loading">
-                        <i class="fas fa-spinner fa-spin"></i>
-                        <div>正在连接服务器...</div>
-                    </div>
-                `;
-                
-                fetchServerStatus(servers[index].ip, servers[index].port)
-                    .then(data => {
-                        servers[index].delay = data.delay || 999;
-                        servers[index].status = "online";
-                        servers[index].data = data;
-                        updateMotdDisplay(data, servers[index], servers);
-                    })
-                    .catch(error => {
-                        console.error(`获取服务器 ${servers[index].ip}:${servers[index].port} 状态失败:`, error);
-                        servers[index].delay = 999;
-                        servers[index].status = "offline";
-                        displayOfflineStatus(servers[index]);
-                    });
-            }
-        }
-    };
-});
+};
 
-function updateMotdDisplay(data, currentServer, allServers) {
-    const motdContainer = document.getElementById('motdContainer');
-    
-    if (!data || data.status !== "online") {
-        displayOfflineStatus(currentServer);
+// ==================== 运行时状态 ====================
+const serverStates = SITE_CONFIG.servers.map(cfg => ({
+    ...cfg,
+    status: 'loading',
+    delay: null,
+    data: null
+}));
+
+let currentServerIndex = 0;
+let currentSlide = 0;
+let galleryTimer = null;
+let statusTimer = null;
+let lastUpdatedAt = null;
+let isRefreshingStatus = false;
+
+// ==================== 工具函数 ====================
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function stripMcFormat(text) {
+    return String(text || '').replace(/§[0-9a-fklmnor]/gi, '').trim();
+}
+
+function formatGamemode(mode) {
+    const map = {
+        0: '生存模式',
+        1: '创造模式',
+        2: '冒险模式',
+        3: '旁观模式',
+        survival: '生存模式',
+        creative: '创造模式',
+        adventure: '冒险模式',
+        spectator: '旁观模式'
+    };
+    const key = typeof mode === 'string' ? mode.toLowerCase() : mode;
+    return map[key] || String(mode || '生存模式');
+}
+
+function detectDevice() {
+    const ua = navigator.userAgent || '';
+    const isAndroid = /android/i.test(ua);
+    const isIOS = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
+    const isWindows = /Windows NT/.test(ua);
+    const isMac = /Macintosh|MacIntel|MacPPC|Mac68K/.test(ua) && !isIOS;
+    return {
+        mobile: isAndroid || isIOS,
+        android: isAndroid,
+        ios: isIOS,
+        windows: isWindows,
+        mac: isMac
+    };
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = SITE_CONFIG.fetchTimeoutMs) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        return await fetch(url, { ...options, signal: controller.signal });
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+function showToast(message, type = 'info') {
+    const container = document.getElementById('toastContainer');
+    if (!container) return;
+
+    const icons = {
+        success: 'fa-circle-check',
+        error: 'fa-circle-exclamation',
+        info: 'fa-circle-info'
+    };
+
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${type}`;
+    toast.innerHTML = `<i class="fas ${icons[type] || icons.info}" aria-hidden="true"></i><span>${escapeHtml(message)}</span>`;
+    container.appendChild(toast);
+
+    setTimeout(() => {
+        toast.classList.add('is-leaving');
+        setTimeout(() => toast.remove(), 220);
+    }, 2800);
+}
+
+async function copyText(text, successMsg) {
+    try {
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+        } else {
+            const input = document.createElement('textarea');
+            input.value = text;
+            input.style.position = 'fixed';
+            input.style.opacity = '0';
+            document.body.appendChild(input);
+            input.select();
+            document.execCommand('copy');
+            input.remove();
+        }
+        showToast(successMsg || `已复制：${text}`, 'success');
+    } catch {
+        showToast(`复制失败，请手动复制：${text}`, 'error');
+    }
+}
+
+// ==================== 服务器状态查询（支持 NetherNet + RakNet） ====================
+async function queryNetherNetServer(server) {
+    const portPart = String(server.port) === '443' ? '' : `:${server.port}`;
+    const endpoint = `https://${server.ip}${portPart}/v1/join`;
+    const started = performance.now();
+
+    const resp = await fetchWithTimeout(endpoint, { mode: 'cors', cache: 'no-store' });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+
+    const delay = Math.max(1, Math.round(performance.now() - started));
+    const json = await resp.json();
+
+    return {
+        status: 'online',
+        host: `${server.ip}:${server.port}`,
+        motd: stripMcFormat(json.name) || server.serverName,
+        version: json.version || SITE_CONFIG.defaultVersion,
+        protocol: json.protocol || '未知',
+        players: {
+            online: Number(json.players ?? 0),
+            max: Number(json.maxPlayers ?? 0)
+        },
+        gamemode: formatGamemode(json.gameType),
+        levelname: stripMcFormat(json.level) || server.serverName,
+        delay
+    };
+}
+
+async function queryRakNetServer(server) {
+    const primaryUrl = `https://motd.minebbs.com/api/status?ip=${encodeURIComponent(server.ip)}&port=${encodeURIComponent(server.port)}`;
+    const fallbackUrl = `https://motdbe.blackbe.work/api?host=${encodeURIComponent(server.ip)}:${encodeURIComponent(server.port)}`;
+
+    try {
+        const resp = await fetchWithTimeout(primaryUrl, { cache: 'no-store' });
+        if (!resp.ok) throw new Error(`Primary HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (data.status !== 'online') throw new Error('offline');
+
+        return {
+            status: 'online',
+            host: `${server.ip}:${server.port}`,
+            motd: stripMcFormat(data.motd || data.pureMotd) || server.serverName,
+            version: data.version || '未知',
+            protocol: data.protocol || '未知',
+            players: {
+                online: Number(data.players?.online ?? data.online ?? 0),
+                max: Number(data.players?.max ?? data.max ?? 0)
+            },
+            gamemode: formatGamemode(data.gamemode),
+            levelname: stripMcFormat(data.levelname || data.level_name) || server.serverName,
+            delay: Number(data.delay) || null
+        };
+    } catch {
+        const resp = await fetchWithTimeout(fallbackUrl, { cache: 'no-store' });
+        if (!resp.ok) throw new Error(`Fallback HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (data.status !== 'online') throw new Error('offline');
+
+        return {
+            status: 'online',
+            host: `${server.ip}:${server.port}`,
+            motd: stripMcFormat(data.motd) || server.serverName,
+            version: data.version || '未知',
+            protocol: data.agreement || data.protocol || '未知',
+            players: {
+                online: Number(data.online ?? 0),
+                max: Number(data.max ?? 0)
+            },
+            gamemode: formatGamemode(data.gamemode),
+            levelname: stripMcFormat(data.level_name || data.levelname) || server.serverName,
+            delay: Number(data.delay) || null
+        };
+    }
+}
+
+async function fetchServerStatus(server) {
+    if (server.type === 'nethernet') {
+        return queryNetherNetServer(server);
+    }
+    return queryRakNetServer(server);
+}
+
+async function refreshAllServersStatus(showFeedback = false) {
+    if (isRefreshingStatus) return;
+    isRefreshingStatus = true;
+
+    const refreshBtn = document.getElementById('refreshStatusBtn');
+    if (refreshBtn) refreshBtn.classList.add('is-spinning');
+
+    try {
+        await Promise.all(
+            serverStates.map(async (server, idx) => {
+                try {
+                    const data = await fetchServerStatus(server);
+                    server.status = 'online';
+                    server.delay = data.delay;
+                    server.data = data;
+                } catch {
+                    server.status = 'offline';
+                    server.delay = null;
+                    server.data = null;
+                }
+
+                // 任意节点返回后立即局部刷新 UI，不等待其他慢节点超时
+                lastUpdatedAt = new Date();
+                if (idx === currentServerIndex || (serverStates[currentServerIndex]?.status !== 'online' && server.status === 'online')) {
+                    if (serverStates[currentServerIndex]?.status !== 'online' && server.status === 'online') {
+                        currentServerIndex = idx;
+                    }
+                    renderCurrentServerCard();
+                }
+                renderServerSelectors();
+                updateHeroBadge();
+            })
+        );
+
+        lastUpdatedAt = new Date();
+
+        // 全部探测完成后，若当前选中节点仍离线则自动切到延迟最低的在线节点
+        const bestOnlineIdx = findBestOnlineServerIndex();
+        if (serverStates[currentServerIndex]?.status !== 'online' && bestOnlineIdx >= 0) {
+            currentServerIndex = bestOnlineIdx;
+        }
+
+        renderServerSelectors();
+        renderCurrentServerCard();
+        updateHeroBadge();
+
+        if (showFeedback) {
+            const onlineCount = serverStates.filter(s => s.status === 'online').length;
+            showToast(onlineCount > 0 ? `状态已刷新（${onlineCount} 个节点在线）` : '暂未探测到在线节点', onlineCount > 0 ? 'success' : 'info');
+        }
+    } finally {
+        isRefreshingStatus = false;
+        if (refreshBtn) refreshBtn.classList.remove('is-spinning');
+    }
+}
+
+function formatTime(date) {
+    if (!date) return '--:--:--';
+    return date.toTimeString().slice(0, 8);
+}
+
+function findBestOnlineServerIndex() {
+    let bestIdx = -1;
+    let lowestDelay = Infinity;
+    serverStates.forEach((server, idx) => {
+        if (server.status === 'online') {
+            const d = server.delay ?? 9999;
+            if (d < lowestDelay) {
+                lowestDelay = d;
+                bestIdx = idx;
+            }
+        }
+    });
+    return bestIdx;
+}
+
+function updateHeroBadge() {
+    const badge = document.getElementById('heroStatusBadge');
+    const addrText = document.getElementById('heroAddressText');
+    const current = serverStates[currentServerIndex] || serverStates[0];
+
+    if (addrText && current) {
+        addrText.textContent = `${current.ip}:${current.port}`;
+    }
+    if (!badge) return;
+
+    const onlineServer = serverStates.find(s => s.status === 'online');
+    const isAnyLoading = serverStates.some(s => s.status === 'loading');
+    if (onlineServer && onlineServer.data) {
+        const { online, max } = onlineServer.data.players;
+        badge.innerHTML = `
+            <span class="status-dot is-online" aria-hidden="true"></span>
+            <span class="hero-badge-text">服务器在线 · ${online}/${max} 人游玩中 · ${escapeHtml(onlineServer.data.version)}</span>
+        `;
+    } else if (isAnyLoading) {
+        badge.innerHTML = `
+            <span class="status-dot is-loading" aria-hidden="true"></span>
+            <span class="hero-badge-text">正在探测服务器状态...</span>
+        `;
+    } else {
+        badge.innerHTML = `
+            <span class="status-dot is-offline" aria-hidden="true"></span>
+            <span class="hero-badge-text">MSFXP Survival · 基岩版 ${escapeHtml(SITE_CONFIG.defaultVersion)}</span>
+        `;
+    }
+}
+
+function renderServerSelectors() {
+    const container = document.getElementById('serverSelectors');
+    if (!container) return;
+
+    // 仅单个节点时隐藏切换栏，界面更简洁；未来新增节点会自动显示
+    if (serverStates.length <= 1) {
+        container.innerHTML = '';
+        container.style.display = 'none';
         return;
     }
-    
-    let cleanMotd = data.motd || "MSFXP Survival";
-    cleanMotd = cleanMotd.replace(/§[0-9a-fklmnor]/gi, '');
-    
-    let serverSelectorsHtml = '';
-    allServers.forEach((server, index) => {
-        if (server.isIpv6) return;
-        
-        const isActive = server.ip === currentServer.ip && server.port === currentServer.port;
-        const statusClass = server.status === "online" ? "online" : (server.status === "offline" ? "offline" : "");
-        serverSelectorsHtml += `
-            <button class="server-selector ${isActive ? 'active' : ''} ${statusClass}" 
-                    onclick="switchServer(${index})" 
-                    data-server-info='{"index": ${index}, "delay": ${server.delay || 999}, "status": "${server.status}"}'>
-                ${server.name}
+
+    container.style.display = '';
+    container.innerHTML = serverStates.map((server, idx) => {
+        const isActive = idx === currentServerIndex;
+        const statusCls = server.status === 'online' ? 'online' : (server.status === 'offline' ? 'offline' : '');
+        return `
+            <button type="button"
+                    role="tab"
+                    aria-selected="${isActive}"
+                    class="server-selector ${isActive ? 'active' : ''} ${statusCls}"
+                    onclick="switchServer(${idx})">
+                <span class="selector-dot" aria-hidden="true"></span>
+                <span>${escapeHtml(server.name)}</span>
             </button>
         `;
-    });
-    
-    motdContainer.innerHTML = `
-        <div class="motd-header">
-            <h2 class="motd-title"><span class="motd-status-indicator motd-online"></span>${cleanMotd}</h2>
-        </div>
-        
-        <div class="server-selectors">
-            ${serverSelectorsHtml}
-        </div>
-        
-        <div class="motd-address">${data.host}</div>
-        <div class="motd-version">MCBE: ${data.version || "1.20.15"} | Protocol: ${data.protocol || data.agreement || "未知"}</div>
-        ${currentServer.note ? `<div class="server-note"><i class="fas fa-exclamation-triangle"></i> ${currentServer.note}</div>` : ''}
-        
-        <button class="motd-button" onclick="joinServer(${allServers.indexOf(currentServer)})">加入服务器</button>
-        
-        <div class="motd-info-grid">
-            <div class="motd-info-item">
-                <i class="fas fa-gamepad"></i>
-                <span>游戏模式: ${data.gamemode || "Survival"}</span>
-            </div>
-            <div class="motd-info-item">
-                <i class="fas fa-users"></i>
-                <span>在线人数: ${data.players?.online || data.online || "0"} / ${data.players?.max || data.max || "0"}</span>
-            </div>
-            <div class="motd-info-item">
-                <i class="fas fa-map"></i>
-                <span>地图名: ${data.levelname || data.level_name || cleanMotd}</span>
-            </div>
-            <div class="motd-info-item">
-                <i class="fas fa-tachometer-alt"></i>
-                <span>延迟: ${data.delay || "-"} ms</span>
-            </div>
-        </div>
-    `;
+    }).join('');
 }
 
-function joinServer(serverIndex = 0) {
-    // 使用页面上已加载的服务器数据
-    const mainServers = document.querySelectorAll('[data-server-info]');
-    const servers = [
-        {
-            name: "樱花Frp",
-            server_name: "§b§lMSFXP-北方",
-            ip: "s1.msfxp.top",
-            port: "23236",
-            delay: 999
-        },
-        {
-            name: "南方节点",
-            server_name: "§b§lMSFXP-南方",
-            ip: "s2.msfxp.top",
-            port: "19125",
-            delay: 999
-        },
-        {
-            name: "日本节点",
-            server_name: "§b§lMSFXP-日本",
-            ip: "s3.msfxp.top",
-            port: "19125",
-            delay: 999,
-            note: "国内玩家不能访问"
-        }
-    ];
-    
-    // 同步全局服务器状态中的延迟数据
-    try {
-        const parentScope = window.parent || window;
-        if (parentScope.document) {
-            if (typeof parentScope.servers !== 'undefined') {
-                // 可以从上面的全局变量中获取服务器数据
-                for (let i = 0; i < Math.min(3, parentScope.servers.length); i++) {
-                    if (parentScope.servers[i].status === 'online') {
-                        servers[i].delay = parentScope.servers[i].delay || 999;
-                        servers[i].status = 'online';
-                    } else {
-                        servers[i].delay = 999;
-                        servers[i].status = 'offline';
-                    }
-                }
-            }
-        }
-    } catch (e) {
-        console.error('获取服务器数据失败', e);
-        
-        // 备用方法：从DOM中获取主页面已经存在的服务器延迟数据
-        try {
-            const delayElements = document.querySelectorAll('.motd-info-item .fa-tachometer-alt');
-            if (delayElements.length > 0) {
-                const delayText = delayElements[0].nextElementSibling.textContent;
-                const delayMatch = delayText.match(/(\d+)/);
-                if (delayMatch && delayMatch[1]) {
-                    const currentDelay = parseInt(delayMatch[1]);
-                    // 更新当前显示服务器的延迟
-                    servers[serverIndex].delay = currentDelay;
-                    servers[serverIndex].status = 'online';
-                }
-            }
-        } catch (e) {
-            console.error('获取延迟数据失败', e);
-        }
-    }
-    
-    // 查找延迟最低的非IPv6服务器
-    let lowestDelayIndex = 0;
-    let lowestDelay = 999999;
-    
-    for (let i = 0; i < 3; i++) { // 考虑所有三个服务器节点
-        if (servers[i].status !== 'offline' && servers[i].delay < lowestDelay) {
-            lowestDelay = servers[i].delay;
-            lowestDelayIndex = i;
-        }
-    }
-    
-    // 如果所有服务器都离线，使用当前显示的服务器
-    if (lowestDelay === 999999) {
-        lowestDelayIndex = serverIndex;
-    }
-    
-    let dialogHTML = `
-        <div id="serverSelectDialog" class="server-select-dialog">
-            <div class="server-select-content">
-                <div class="server-select-header">
-                    <h3>选择服务器IP</h3>
-                    <span class="close-dialog" onclick="closeServerDialog()">&times;</span>
+function renderCurrentServerCard() {
+    const container = document.getElementById('motdContainer');
+    const server = serverStates[currentServerIndex] || serverStates[0];
+    if (!container || !server) return;
+
+    const address = `${server.ip}:${server.port}`;
+
+    if (server.status === 'online' && server.data) {
+        const d = server.data;
+        const pct = d.players.max > 0 ? Math.min(100, Math.round((d.players.online / d.players.max) * 100)) : 0;
+        const pingClass = d.delay == null ? '' : (d.delay < 80 ? 'ping-good' : d.delay < 180 ? 'ping-mid' : 'ping-bad');
+
+        container.innerHTML = `
+            <div class="status-summary">
+                <div class="status-title-row">
+                    <div class="motd-title">
+                        <span class="status-dot is-online" aria-hidden="true"></span>
+                        <span>${escapeHtml(d.motd)}</span>
+                    </div>
+                    <span class="status-pill online">在线</span>
                 </div>
-                <div class="server-select-body">
-                    <p>请选择要加入的服务器IP：</p>
-                    <div class="server-options">`;
-    
-    servers.forEach((server, idx) => {
-        const isRecommended = idx === lowestDelayIndex && !server.isIpv6;
-        const delayInfo = server.delay < 999 ? `<div class="server-option-delay">延迟: ${server.delay} ms</div>` : '';
-        const statusBadge = server.status === 'offline' ? 
-            '<div class="server-option-status offline">离线</div>' : 
-            (server.delay < 999 ? '<div class="server-option-status online">在线</div>' : '');
-        const overseasBadge = idx === 2 ? '<span class="overseas-badge"><i class="fas fa-globe-asia"></i>海外</span>' : '';
-        
-        dialogHTML += `
-            <div class="server-option ${isRecommended ? 'recommended' : ''} ${server.status === 'offline' ? 'offline' : ''}" 
-                 onclick="connectToMinecraft('${server.server_name}', '${server.ip}', '${server.port}')">
-                <div class="server-option-name">${server.name} ${isRecommended ? '(推荐)' : ''} ${overseasBadge}</div>
-                <div class="server-option-address">${server.ip}:${server.port}</div>
-                ${statusBadge}
-                ${delayInfo}
-                ${server.note ? `<div class="server-option-note"><i class="fas fa-exclamation-triangle"></i> ${server.note}</div>` : ''}
-                ${isRecommended ? '<div class="recommended-badge">延迟最低</div>' : ''}
+
+                <div class="address-box">
+                    <code class="address-code">${escapeHtml(address)}</code>
+                    <button type="button" class="copy-inline-btn" onclick="copyText('${escapeHtml(address)}', '已复制服务器地址：${escapeHtml(address)}')">
+                        <i class="fas fa-copy" aria-hidden="true"></i>复制
+                    </button>
+                </div>
+
+                <div class="motd-meta-tags">
+                    <span class="meta-tag">MCBE ${escapeHtml(d.version)}</span>
+                    <span class="meta-tag">Protocol ${escapeHtml(d.protocol)}</span>
+                    ${server.type === 'nethernet' ? '<span class="meta-tag">NetherNet · 智能多线</span>' : ''}
+                </div>
+            </div>
+
+            ${server.note ? `<div class="server-note"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><span>${escapeHtml(server.note)}</span></div>` : ''}
+
+            <div class="motd-stats-grid">
+                <div class="stat-tile">
+                    <span class="stat-label"><i class="fas fa-users" aria-hidden="true"></i>在线人数</span>
+                    <span class="stat-value">${d.players.online} / ${d.players.max}</span>
+                    <div class="player-progress"><div class="player-progress-fill" style="width:${pct}%"></div></div>
+                </div>
+                <div class="stat-tile">
+                    <span class="stat-label"><i class="fas fa-gauge-high" aria-hidden="true"></i>探测延迟</span>
+                    <span class="stat-value ${pingClass}">${d.delay != null ? `${d.delay} ms` : '-'}</span>
+                </div>
+                <div class="stat-tile">
+                    <span class="stat-label"><i class="fas fa-gamepad" aria-hidden="true"></i>游戏模式</span>
+                    <span class="stat-value">${escapeHtml(d.gamemode)}</span>
+                </div>
+                <div class="stat-tile">
+                    <span class="stat-label"><i class="fas fa-map" aria-hidden="true"></i>当前世界</span>
+                    <span class="stat-value" title="${escapeHtml(d.levelname)}">${escapeHtml(d.levelname)}</span>
+                </div>
+            </div>
+
+            <div class="status-card-actions">
+                <button type="button" class="btn btn-primary" onclick="joinServer(${currentServerIndex})">
+                    <i class="fas fa-gamepad" aria-hidden="true"></i>
+                    <span>加入服务器</span>
+                </button>
+                <button type="button" class="btn btn-glass" onclick="copyText('${escapeHtml(server.ip)}', '已复制地址，端口为 ${escapeHtml(server.port)}')" title="仅复制域名/IP">
+                    <i class="fas fa-link" aria-hidden="true"></i>
+                </button>
+            </div>
+
+            <div class="status-live-footer">
+                <span><i class="fas fa-bolt" aria-hidden="true"></i> 每 ${Math.round(SITE_CONFIG.refreshIntervalMs / 1000)} 秒自动同步</span>
+                <span>更新于 ${formatTime(lastUpdatedAt)}</span>
             </div>
         `;
+        return;
+    }
+
+    container.innerHTML = `
+        <div class="status-summary">
+            <div class="status-title-row">
+                <div class="motd-title">
+                    <span class="status-dot is-offline" aria-hidden="true"></span>
+                    <span>${escapeHtml(server.serverName)}</span>
+                </div>
+                <span class="status-pill offline">暂未响应</span>
+            </div>
+
+            <div class="address-box">
+                <code class="address-code">${escapeHtml(address)}</code>
+                <button type="button" class="copy-inline-btn" onclick="copyText('${escapeHtml(address)}', '已复制服务器地址：${escapeHtml(address)}')">
+                    <i class="fas fa-copy" aria-hidden="true"></i>复制
+                </button>
+            </div>
+
+            <p class="offline-hint">
+                当前节点状态暂不可达（可能处于维护或浏览器跨域限制），你仍可复制地址或在游戏内直接尝试连接。
+            </p>
+        </div>
+
+        ${server.note ? `<div class="server-note"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><span>${escapeHtml(server.note)}</span></div>` : ''}
+
+        <div class="status-card-actions">
+            <button type="button" class="btn btn-primary" onclick="joinServer(${currentServerIndex})">
+                <i class="fas fa-gamepad" aria-hidden="true"></i>
+                <span>尝试加入</span>
+            </button>
+            <button type="button" class="btn btn-glass" onclick="refreshAllServersStatus(true)">
+                <i class="fas fa-rotate-right" aria-hidden="true"></i>
+            </button>
+        </div>
+    `;
+}
+
+function switchServer(index) {
+    if (index < 0 || index >= serverStates.length) return;
+    currentServerIndex = index;
+    renderServerSelectors();
+    renderCurrentServerCard();
+    updateHeroBadge();
+}
+
+function copyCurrentServerAddress() {
+    const server = serverStates[currentServerIndex] || serverStates[0];
+    if (!server) return;
+    const addr = `${server.ip}:${server.port}`;
+    copyText(addr, `已复制 ${server.name} 地址：${addr}`);
+}
+
+// ==================== 模态框管理 ====================
+function openModal(id, title, bodyHtml) {
+    closeActiveModal();
+    const backdrop = document.createElement('div');
+    backdrop.id = id;
+    backdrop.className = 'modal-backdrop';
+    backdrop.setAttribute('role', 'dialog');
+    backdrop.setAttribute('aria-modal', 'true');
+    backdrop.setAttribute('aria-label', title);
+    backdrop.innerHTML = `
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>${escapeHtml(title)}</h3>
+                <button type="button" class="modal-close" onclick="closeActiveModal()" aria-label="关闭窗口">
+                    <i class="fas fa-xmark" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div class="modal-body">${bodyHtml}</div>
+        </div>
+    `;
+
+    backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) closeActiveModal();
     });
-    
-    dialogHTML += `
+
+    document.body.appendChild(backdrop);
+    document.body.classList.add('modal-open');
+}
+
+function closeActiveModal() {
+    document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
+    const lightbox = document.getElementById('lightbox');
+    if (!lightbox || !lightbox.classList.contains('is-open')) {
+        document.body.classList.remove('modal-open');
+    }
+}
+
+// ==================== 加入服务器弹窗 ====================
+function joinServer(preferredIndex) {
+    const bestOnlineIdx = findBestOnlineServerIndex();
+    const recIdx = bestOnlineIdx >= 0 ? bestOnlineIdx : (typeof preferredIndex === 'number' ? preferredIndex : currentServerIndex);
+
+    const optionsHtml = serverStates.map((server, idx) => {
+        const isRec = idx === recIdx;
+        const address = `${server.ip}:${server.port}`;
+        const statusText = server.status === 'online'
+            ? `<span class="ping-good"><i class="fas fa-circle" style="font-size:0.55rem"></i> 在线${server.delay != null ? ` · ${server.delay} ms` : ''}</span>`
+            : `<span style="color:var(--text-muted)">待连接</span>`;
+
+        return `
+            <div class="node-option ${isRec ? 'recommended' : ''}">
+                <div class="node-option-info">
+                    <div class="node-option-title">
+                        <span>${escapeHtml(server.name)}</span>
+                        ${isRec ? '<span class="node-badge rec">推荐</span>' : ''}
+                        ${server.badge ? `<span class="node-badge ver">${escapeHtml(server.badge)}</span>` : ''}
+                        ${server.overseas ? '<span class="node-badge overseas"><i class="fas fa-globe-asia"></i> 海外</span>' : ''}
+                    </div>
+                    <div class="node-option-addr">${escapeHtml(address)}</div>
+                    <div class="node-option-meta">
+                        ${statusText}
+                        ${server.note ? `<span>${escapeHtml(server.note)}</span>` : ''}
                     </div>
                 </div>
+                <div class="node-option-actions">
+                    <button type="button" class="mini-btn" onclick="copyText('${escapeHtml(address)}', '已复制：${escapeHtml(address)}')">
+                        <i class="fas fa-copy" aria-hidden="true"></i>复制
+                    </button>
+                    <button type="button" class="mini-btn primary" onclick="launchMinecraft(${idx})">
+                        <i class="fas fa-play" aria-hidden="true"></i>启动
+                    </button>
+                </div>
             </div>
-        </div>
-    `;
-    
-    const dialogContainer = document.createElement('div');
-    dialogContainer.id = 'serverDialogContainer';
-    dialogContainer.innerHTML = dialogHTML;
-    document.body.appendChild(dialogContainer);
-    
-    window.closeServerDialog = function() {
-        const dialog = document.getElementById('serverDialogContainer');
-        if (dialog) {
-            document.body.removeChild(dialog);
-        }
-    };
-    
-    window.connectToMinecraft = function(serverName, serverIP, serverPort) {
-        const minecraftLink = `minecraft://?addExternalServer=${serverName}|${serverIP}:${serverPort}`;
-        const deviceInfo = detectDevice();
-        
-        const startTime = Date.now();
-        window.location.href = minecraftLink;
-        
-        // 设置一个超时，如果超过一定时间仍在当前页面，可能是应用未安装
-        setTimeout(function() {
-            if (Date.now() - startTime < 1500) {
-                if (confirm("看起来您可能没有安装Minecraft或无法自动启动。\n是否需要下载Minecraft 1.20.15？")) {
-                    showDownloadOptions();
-                } else {
-                    alert(`如果Minecraft没有自动打开，您可以手动添加服务器。\nIP：${serverIP}\n端口：${serverPort}`);                            
-                }
-            }
-            
-            closeServerDialog();
-        }, 1000);
-    };
+        `;
+    }).join('');
+
+    openModal(
+        'serverSelectModal',
+        serverStates.length > 1 ? '选择节点加入服务器' : '加入 MSFXP 服务器',
+        `<p style="font-size:0.86rem;color:var(--text-secondary)">点击“启动”会自动呼起 Minecraft 基岩版添加服务器；如未自动打开，可复制地址手动添加（地址：<code>${escapeHtml(serverStates[recIdx]?.ip || '')}</code>，端口：<code>${escapeHtml(serverStates[recIdx]?.port || '')}</code>）。</p>${optionsHtml}`
+    );
 }
 
-function displayOfflineStatus(server) {
-    const motdContainer = document.getElementById('motdContainer');
-    const serverAddress = server ? `${server.ip}:${server.port}` : "s1.msfxp.top:19125";
-    
-    motdContainer.innerHTML = `
-        <div class="motd-header">
-            <h2 class="motd-title"><span class="motd-status-indicator motd-offline"></span>服务器离线</h2>
-        </div>
-        <div class="motd-address">${serverAddress}</div>
-        <div class="motd-error">服务器当前无法连接，请稍后再试或切换其他服务器ip</div>
-        <div class="server-selectors">
-            <button class="server-selector" onclick="switchServer(0)">樱花Frp</button>
-            <button class="server-selector" onclick="switchServer(1)">南方节点</button>
-            <button class="server-selector" onclick="switchServer(2)">日本节点</button>
-        </div>
-        <button class="motd-button" onclick="location.reload()">刷新状态</button>
-    `;
+function launchMinecraft(index) {
+    const server = serverStates[index] || serverStates[0];
+    if (!server) return;
+
+    const encodedName = encodeURIComponent(server.serverName);
+    const minecraftUrl = `minecraft://?addExternalServer=${encodedName}|${server.ip}:${server.port}`;
+
+    window.location.href = minecraftUrl;
+    showToast(`正在呼起 Minecraft（${server.ip}:${server.port}）`, 'info');
+    closeActiveModal();
 }
 
-function connectToServer() {
-    const personalCenterUrl = "http://map.msfxp.top";
-    window.open(personalCenterUrl, "_blank");
-}
-
+// ==================== 客户端下载弹窗 ====================
 function showDownloadOptions() {
-    const downloadLinks = {
-        android: [
-            { name: "下载地址1", url: "https://github.akams.cn/https://github.com/yuexps/MSFXP-Web/releases/download/Minecraft/Android.Minecraft_1.20.15.01.APK" },
-            { name: "下载地址2", url: "https://tvv.tw/https://github.com/yuexps/MSFXP-Web/releases/download/Minecraft/Android.Minecraft_1.20.15.01.APK" },
-            { name: "下载地址3", url: "https://ghfast.top/https://github.com/yuexps/MSFXP-Web/releases/download/Minecraft/Android.Minecraft_1.20.15.01.APK" }
-        ],
-        ios: [
-            { name: "下载地址1", url: "https://github.akams.cn/https://github.com/yuexps/MSFXP-Web/releases/download/Minecraft/iOS.Minecraft_1.20.13.ipa" },
-            { name: "下载地址2", url: "https://tvv.tw/https://github.com/yuexps/MSFXP-Web/releases/download/Minecraft/iOS.Minecraft_1.20.13.ipa" },
-            { name: "下载地址3", url: "https://ghfast.top/https://github.com/yuexps/MSFXP-Web/releases/download/Minecraft/iOS.Minecraft_1.20.13.ipa" }
-        ],
-        windows: [
-            { name: "下载地址1", url: "https://github.akams.cn/https://github.com/yuexps/MSFXP-Web/releases/download/Minecraft/Windows.MinecraftUWP_1.20.15.Appx" },
-            { name: "下载地址2", url: "https://tvv.tw/https://github.com/yuexps/MSFXP-Web/releases/download/Minecraft/Windows.MinecraftUWP_1.20.15.Appx" },
-            { name: "下载地址3", url: "https://ghfast.top/https://github.com/yuexps/MSFXP-Web/releases/download/Minecraft/Windows.MinecraftUWP_1.20.15.Appx" }
-        ]
-    };
-    
-    // 自动检测设备类型
-    const deviceInfo = detectDevice();
-    let recommendedPlatform = "android"; // 默认推荐
-    
-    // 根据设备类型设置推荐平台
-    if (deviceInfo.ios) {
-        recommendedPlatform = "ios";
-    } else if (deviceInfo.windows) {
-        recommendedPlatform = "windows";
-    } else if (deviceInfo.mac) {
-        // Mac平台不推荐任何平台
-        recommendedPlatform = "none";
-    }
-    
-    const dialogHTML = `
-        <div id="downloadDialog" class="download-dialog">
-            <div class="download-dialog-content">
-                <div class="download-dialog-header">
-                    <h3>选择下载版本</h3>
-                    <span class="close-dialog" onclick="closeDownloadDialog()">&times;</span>
-                </div>
-                <div class="download-dialog-body">
-                    <p class="download-intro">请选择适合您设备的Minecraft版本：</p>
-                    ${deviceInfo.mac ? '<div class="mac-notice"><i class="fas fa-info-circle"></i><div><span>检测到您正在使用Mac设备，目前暂无Mac版本，您可尝试使用</span> <a href="https://playcover.io" target="_blank" class="tool-link">PlayCover</a> <span>工具安装iOS版本的IPA安装包。</span></div></div>' : ''}
-                    <div class="download-options">
-                        <div class="download-links-section">
-                            <div class="platform-selector">
-                                <button class="platform-btn ${!deviceInfo.mac && recommendedPlatform === 'android' ? 'active' : ''}" onclick="switchDownloadPlatform('android')">
-                                    <i class="fab fa-android"></i> Android
-                                </button>
-                                <button class="platform-btn ${deviceInfo.mac || recommendedPlatform === 'ios' ? 'active' : ''}" onclick="switchDownloadPlatform('ios')">
-                                    <i class="fab fa-apple"></i> iOS
-                                </button>
-                                <button class="platform-btn ${!deviceInfo.mac && recommendedPlatform === 'windows' ? 'active' : ''}" onclick="switchDownloadPlatform('windows')">
-                                    <i class="fab fa-windows"></i> Windows
-                                </button>
-                            </div>
-                            
-                            <div class="download-platform-info">
-                                <div id="android-info" class="platform-info-card ${!deviceInfo.mac && recommendedPlatform === 'android' ? 'active' : ''}">
-                                    ${recommendedPlatform === 'android' ? '<div class="recommended-badge"><i class="fas fa-check-circle"></i> 推荐</div>' : ''}
-                                    <div class="platform-details">
-                                        <div class="platform-title">
-                                            <div class="platform-icon-large"><i class="fab fa-android"></i></div>
-                                            <div>
-                                                <div class="platform-name">Android版</div>
-                                                <div class="platform-version">Minecraft 1.20.15.01 APK</div>
-                                            </div>
-                                        </div>
-                                        <div class="platform-desc">
-                                            <p>适用于所有Android设备，安装后可直接运行。请确保您的设备已开启"安装未知来源应用"选项。</p>
-                                        </div>
-                                    </div>
-                                </div>
-                                
-                                <div id="ios-info" class="platform-info-card ${deviceInfo.mac || recommendedPlatform === 'ios' ? 'active' : ''}">
-                                    ${recommendedPlatform === 'ios' ? '<div class="recommended-badge"><i class="fas fa-check-circle"></i> 推荐</div>' : ''}
-                                    <div class="platform-details">
-                                        <div class="platform-title">
-                                            <div class="platform-icon-large"><i class="fab fa-apple"></i></div>
-                                            <div>
-                                                <div class="platform-name">iOS版</div>
-                                                <div class="platform-version">Minecraft 1.20.13 IPA</div>
-                                            </div>
-                                        </div>
-                                        <div class="platform-desc">
-                                            <p>适用于iPhone和iPad设备，需使用AltStore或其他工具签名安装。</p>
-                                            ${deviceInfo.mac ? '<div class="mac-install-tip"><i class="fas fa-laptop-code"></i> <strong>Mac用户安装提示：</strong> <p>您可以使用<a href="https://playcover.io" target="_blank" class="tool-link">PlayCover</a>工具在Mac上直接运行iOS应用。</p><div class="steps"><div class="step">1. 下载并安装PlayCover</div><div class="step">2. 将下载的IPA文件拖入PlayCover</div><div class="step">3. 按照提示完成安装</div></div></div>' : ''}
-                                        </div>
-                                    </div>
-                                </div>
-                                
-                                <div id="windows-info" class="platform-info-card ${!deviceInfo.mac && recommendedPlatform === 'windows' ? 'active' : ''}">
-                                    ${recommendedPlatform === 'windows' ? '<div class="recommended-badge"><i class="fas fa-check-circle"></i> 推荐</div>' : ''}
-                                    <div class="platform-details">
-                                        <div class="platform-title">
-                                            <div class="platform-icon-large"><i class="fab fa-windows"></i></div>
-                                            <div>
-                                                <div class="platform-name">Windows版</div>
-                                                <div class="platform-version">Minecraft 1.20.15 UWP应用包</div>
-                                            </div>
-                                        </div>
-                                        <div class="platform-desc">
-                                            <p>适用于Windows 10/11系统，需要右键点击安装包，选择"安装"选项完成安装。</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            
-                            <div class="download-links-container">
-                                <div class="section-title">选择下载地址</div>
-                                <div id="android-links" class="download-links ${!deviceInfo.mac && recommendedPlatform === 'android' ? 'active' : ''}">
-                                    ${downloadLinks.android.map((link, index) => 
-                                        `<a href="${link.url}" target="_blank" class="download-link">
-                                            <span class="link-name">${link.name}</span>
-                                            <span class="download-icon"><i class="fas fa-download"></i></span>
-                                        </a>`
-                                    ).join('')}
-                                </div>
-                                
-                                <div id="ios-links" class="download-links ${deviceInfo.mac || recommendedPlatform === 'ios' ? 'active' : ''}">
-                                    ${downloadLinks.ios.map((link, index) => 
-                                        `<a href="${link.url}" target="_blank" class="download-link">
-                                            <span class="link-name">${link.name}</span>
-                                            <span class="download-icon"><i class="fas fa-download"></i></span>
-                                        </a>`
-                                    ).join('')}
-                                </div>
-                                
-                                <div id="windows-links" class="download-links ${!deviceInfo.mac && recommendedPlatform === 'windows' ? 'active' : ''}">
-                                    ${downloadLinks.windows.map((link, index) => 
-                                        `<a href="${link.url}" target="_blank" class="download-link">
-                                            <span class="link-name">${link.name}</span>
-                                            <span class="download-icon"><i class="fas fa-download"></i></span>
-                                        </a>`
-                                    ).join('')}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+    const device = detectDevice();
+    const initialPlatform = device.ios || device.mac ? 'ios' : (device.windows ? 'windows' : 'android');
+
+    const macNotice = device.mac
+        ? `<div class="notice-box">
+               <i class="fas fa-circle-info" aria-hidden="true" style="margin-top:2px"></i>
+               <div>检测到你正在使用 Mac，暂无原生基岩版客户端，可通过 <a href="https://playcover.io" target="_blank" rel="noopener noreferrer">PlayCover</a> 运行下方 iOS IPA 安装包。</div>
+           </div>`
+        : '';
+
+    const bodyHtml = `
+        ${macNotice}
+        <div class="platform-tabs" role="tablist">
+            <button type="button" class="platform-tab" data-platform="android" onclick="renderDownloadPlatform('android')">
+                <i class="fab fa-android" aria-hidden="true"></i><span>Android</span>
+            </button>
+            <button type="button" class="platform-tab" data-platform="ios" onclick="renderDownloadPlatform('ios')">
+                <i class="fab fa-apple" aria-hidden="true"></i><span>iOS</span>
+            </button>
+            <button type="button" class="platform-tab" data-platform="windows" onclick="renderDownloadPlatform('windows')">
+                <i class="fab fa-windows" aria-hidden="true"></i><span>Windows</span>
+            </button>
+        </div>
+        <div id="downloadPlatformContent"></div>
+    `;
+
+    openModal('downloadModal', '选择 Minecraft 客户端下载', bodyHtml);
+    renderDownloadPlatform(initialPlatform);
+}
+
+function renderDownloadPlatform(platformKey) {
+    const info = SITE_CONFIG.downloads[platformKey];
+    const container = document.getElementById('downloadPlatformContent');
+    if (!info || !container) return;
+
+    document.querySelectorAll('.platform-tab').forEach(tab => {
+        tab.classList.toggle('active', tab.dataset.platform === platformKey);
+    });
+
+    const linksHtml = info.links.map(link => `
+        <a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer" class="mirror-link">
+            <span>${escapeHtml(link.name)}</span>
+            <i class="fas fa-download" aria-hidden="true"></i>
+        </a>
+    `).join('');
+
+    container.innerHTML = `
+        <div class="platform-card" style="margin-bottom:14px">
+            <div class="platform-card-head">
+                <div class="platform-card-icon"><i class="${escapeHtml(info.icon)}" aria-hidden="true"></i></div>
+                <div>
+                    <h4>${escapeHtml(info.title)}</h4>
+                    <span>${escapeHtml(info.version)}</span>
                 </div>
             </div>
+            <p>${escapeHtml(info.desc)}</p>
         </div>
+        <div class="mirror-list">${linksHtml}</div>
     `;
-    
-    const dialogContainer = document.createElement('div');
-    dialogContainer.id = 'downloadDialogContainer';
-    dialogContainer.innerHTML = dialogHTML;
-    document.body.appendChild(dialogContainer);
-    
-    // 防止背景滚动
-    document.body.classList.add('dialog-open');
-    
-    // 阻止对话框内容的滚动事件冒泡到body
-    const dialogBody = document.querySelector('.download-dialog-body');
-    const dialogContent = document.querySelector('.download-dialog-content');
-    
-    if (dialogBody && dialogContent) {
-        // 阻止触摸事件在对话框上冒泡
-        dialogContent.addEventListener('touchstart', function(e) {
-            e.stopPropagation();
-        }, { passive: false });
-        
-        dialogContent.addEventListener('touchmove', function(e) {
-            e.stopPropagation();
-        }, { passive: false });
-        
-        // 阻止整个对话框的触摸事件冒泡到背景
-        document.querySelector('.download-dialog').addEventListener('touchmove', function(e) {
-            if (e.target === this) {
-                e.preventDefault();
-            }
-        }, { passive: false });
-        
-        // 处理对话框内容区域的滚动边界，防止橡皮筋效果
-        dialogBody.addEventListener('touchstart', function(e) {
-            const scrollTop = this.scrollTop;
-            const scrollHeight = this.scrollHeight;
-            const height = this.offsetHeight;
-            const startY = e.touches[0].pageY;
-            
-            // 存储初始触摸位置，用于计算滚动方向
-            this.dataset.touchStartY = startY;
-            
-            // 检查是否已经滚动到顶部或底部
-            const isAtTop = scrollTop <= 0;
-            const isAtBottom = scrollTop + height >= scrollHeight;
-            
-            // 存储滚动状态
-            this.dataset.isAtTop = isAtTop;
-            this.dataset.isAtBottom = isAtBottom;
-        }, { passive: false });
-        
-        dialogBody.addEventListener('touchmove', function(e) {
-            const startY = parseInt(this.dataset.touchStartY);
-            const currentY = e.touches[0].pageY;
-            const isScrollingUp = currentY > startY;
-            const isScrollingDown = currentY < startY;
-            
-            // 如果在顶部并且正在向下滚动，或者在底部并且正在向上滚动，则阻止默认行为
-            if ((this.dataset.isAtTop === 'true' && isScrollingUp) || 
-                (this.dataset.isAtBottom === 'true' && isScrollingDown)) {
-                e.preventDefault();
-            }
-        }, { passive: false });
-    }
-    
-    window.closeDownloadDialog = function() {
-        const dialog = document.getElementById('downloadDialogContainer');
-        if (dialog) {
-            document.body.removeChild(dialog);
-            // 恢复背景滚动
-            document.body.classList.remove('dialog-open');
-        }
-    };
-    
-    window.switchDownloadPlatform = function(platform) {
-        // 更新按钮状态
-        document.querySelectorAll('.platform-btn').forEach(btn => {
-            btn.classList.remove('active');
-        });
-        document.querySelector(`.platform-btn:nth-child(${platform === 'android' ? 1 : platform === 'ios' ? 2 : 3})`).classList.add('active');
-        
-        // 更新平台信息卡片显示
-        document.querySelectorAll('.platform-info-card').forEach(card => {
-            card.classList.remove('active');
-        });
-        document.getElementById(`${platform}-info`).classList.add('active');
-        
-        // 更新下载链接显示
-        document.querySelectorAll('.download-links').forEach(links => {
-            links.classList.remove('active');
-        });
-        document.getElementById(`${platform}-links`).classList.add('active');
-    };
 }
 
-// 检测用户设备类型
-function detectDevice() {
-    const userAgent = navigator.userAgent || navigator.vendor || window.opera;
-    
-    // 设备信息对象
-    const deviceInfo = {
-        mobile: false,
-        ios: false,
-        android: false,
-        windows: false,
-        mac: false
-    };
-    
-    // 检测移动设备
-    if (/android/i.test(userAgent)) {
-        deviceInfo.mobile = true;
-        deviceInfo.android = true;
+// ==================== 轮播图与灯箱 ====================
+function ensureSlideImageLoaded(slideEl) {
+    if (!slideEl) return '';
+    const source = slideEl.querySelector('source[data-srcset]');
+    if (source) {
+        source.srcset = source.getAttribute('data-srcset');
+        source.removeAttribute('data-srcset');
     }
-    
-    // iOS设备检测
-    if (/iPad|iPhone|iPod/.test(userAgent) && !window.MSStream) {
-        deviceInfo.mobile = true;
-        deviceInfo.ios = true;
+    const img = slideEl.querySelector('img[data-src]');
+    if (img) {
+        img.src = img.getAttribute('data-src');
+        img.removeAttribute('data-src');
     }
-    
-    // Windows检测
-    if (/Windows NT/.test(userAgent)) {
-        deviceInfo.windows = true;
-    }
-    
-    // Mac检测
-    if (/Macintosh|MacIntel|MacPPC|Mac68K/.test(userAgent)) {
-        deviceInfo.mac = true;
-    }
-    
-    return deviceInfo;
+    const full = slideEl.getAttribute('data-full');
+    return full || (slideEl.querySelector('img')?.src || '');
 }
-
-// 灯箱效果
-function openLightbox(index) {
-    const galleryItems = document.querySelectorAll('.gallery-item');
-    const lightbox = document.getElementById('lightbox');
-    const lightboxImg = document.getElementById('lightbox-img');
-    
-    if (index >= 0 && index < galleryItems.length) {
-        const img = galleryItems[index].querySelector('img');
-        if (img) {
-            lightbox.style.display = 'flex';
-            lightboxImg.src = img.src;
-        }
-    }
-}
-
-function closeLightbox() {
-    const lightbox = document.getElementById('lightbox');
-    lightbox.style.display = 'none';
-}
-
-function changeImage(direction) {
-    const galleryItems = document.querySelectorAll('.gallery-item');
-    const currentIndex = Array.from(galleryItems).findIndex(item => item.querySelector('img').src === document.getElementById('lightbox-img').src);
-    const newIndex = (currentIndex + direction + galleryItems.length) % galleryItems.length;
-    openLightbox(newIndex);
-}
-
-// 轮播图功能
-let currentSlide = 0;
-const totalSlides = document.querySelectorAll('.gallery-item').length;
 
 function initGallery() {
-    // 生成指示点
-    const dotsContainer = document.getElementById('galleryDots');
-    for (let i = 0; i < totalSlides; i++) {
-        const dot = document.createElement('div');
-        dot.className = 'gallery-dot' + (i === 0 ? ' active' : '');
-        dot.onclick = function() { goToSlide(i); };
-        dotsContainer.appendChild(dot);
-    }
-    
-    // 为每个幻灯片项添加点击事件，打开灯箱
-    const slides = document.querySelectorAll('.gallery-item');
-    slides.forEach((slide, index) => {
-        slide.onclick = function() { openLightbox(index); };
+    const slides = Array.from(document.querySelectorAll('.gallery-item'));
+    const thumbsContainer = document.getElementById('galleryDots');
+    const stage = document.getElementById('galleryStage');
+    if (!slides.length || !thumbsContainer) return;
+
+    thumbsContainer.innerHTML = '';
+    slides.forEach((slide, idx) => {
+        slide.addEventListener('click', () => openLightbox(idx));
+
+        const thumb = document.createElement('button');
+        thumb.type = 'button';
+        thumb.className = `gallery-thumb${idx === 0 ? ' active' : ''}`;
+        thumb.setAttribute('aria-label', `查看第 ${idx + 1} 张：${slide.dataset.caption || ''}`);
+        thumb.innerHTML = `<img src="${escapeHtml(slide.dataset.full || '')}" alt="" loading="lazy" decoding="async">`;
+        thumb.addEventListener('click', () => goToSlide(idx));
+        thumbsContainer.appendChild(thumb);
     });
-    
-    // 设置自动轮播
-    setInterval(function() {
-        slideGallery(1);
-    }, 5000);
+
+    // 悬停暂停自动轮播
+    if (stage) {
+        stage.addEventListener('mouseenter', stopGalleryAutoplay);
+        stage.addEventListener('mouseleave', startGalleryAutoplay);
+
+        // 移动端左右滑动切图
+        let touchStartX = 0;
+        stage.addEventListener('touchstart', (e) => {
+            touchStartX = e.touches[0].clientX;
+        }, { passive: true });
+        stage.addEventListener('touchend', (e) => {
+            const delta = e.changedTouches[0].clientX - touchStartX;
+            if (Math.abs(delta) > 45) {
+                slideGallery(delta < 0 ? 1 : -1);
+            }
+        }, { passive: true });
+    }
+
+    updateGallery();
+    startGalleryAutoplay();
+}
+
+function startGalleryAutoplay() {
+    stopGalleryAutoplay();
+    galleryTimer = setInterval(() => slideGallery(1), SITE_CONFIG.galleryIntervalMs);
+}
+
+function stopGalleryAutoplay() {
+    if (galleryTimer) {
+        clearInterval(galleryTimer);
+        galleryTimer = null;
+    }
 }
 
 function slideGallery(direction) {
-    currentSlide = (currentSlide + direction + totalSlides) % totalSlides;
+    const slides = document.querySelectorAll('.gallery-item');
+    if (!slides.length) return;
+    currentSlide = (currentSlide + direction + slides.length) % slides.length;
     updateGallery();
 }
 
 function goToSlide(index) {
-    currentSlide = index;
+    const slides = document.querySelectorAll('.gallery-item');
+    if (!slides.length) return;
+    currentSlide = (index + slides.length) % slides.length;
     updateGallery();
+    startGalleryAutoplay();
 }
 
 function updateGallery() {
-    // 更新轮播位置
-    const slidesContainer = document.getElementById('gallerySlides');
-    slidesContainer.style.transform = `translateX(-${currentSlide * 100}%)`;
-    
-    // 更新指示点状态
-    const dots = document.querySelectorAll('.gallery-dot');
-    dots.forEach((dot, index) => {
-        dot.classList.toggle('active', index === currentSlide);
+    const slides = document.querySelectorAll('.gallery-item');
+    const slidesTrack = document.getElementById('gallerySlides');
+    const counter = document.getElementById('galleryCounter');
+    const captionEl = document.getElementById('galleryCaption');
+    if (!slides.length || !slidesTrack) return;
+
+    // 预加载当前图及下一张图
+    ensureSlideImageLoaded(slides[currentSlide]);
+    ensureSlideImageLoaded(slides[(currentSlide + 1) % slides.length]);
+
+    slidesTrack.style.transform = `translateX(-${currentSlide * 100}%)`;
+    if (counter) counter.textContent = `${currentSlide + 1} / ${slides.length}`;
+    if (captionEl) captionEl.textContent = slides[currentSlide].dataset.caption || '';
+
+    document.querySelectorAll('.gallery-thumb').forEach((thumb, idx) => {
+        thumb.classList.toggle('active', idx === currentSlide);
     });
 }
 
-// 加载进度功能
-function initLoadingProgress() {
-    let progress = 0;
-    const progressFill = document.getElementById('progressFill');
-    const loadingStatus = document.getElementById('loadingStatus');
-    
-    // 模拟渐进式加载进度
-    const progressInterval = setInterval(() => {
-        if (progress < 90) {
-            progress += Math.random() * 15;
-            if (progress > 90) progress = 90;
-            
-            updateLoadingProgress(progress, getLoadingMessage(progress));
+function openLightbox(index = currentSlide) {
+    const slides = document.querySelectorAll('.gallery-item');
+    const lightbox = document.getElementById('lightbox');
+    const lightboxImg = document.getElementById('lightbox-img');
+    const lightboxCaption = document.getElementById('lightbox-caption');
+    if (!slides.length || !lightbox || !lightboxImg) return;
+
+    currentSlide = (index + slides.length) % slides.length;
+    updateGallery();
+
+    const targetSlide = slides[currentSlide];
+    const src = ensureSlideImageLoaded(targetSlide);
+
+    lightboxImg.src = src;
+    lightboxImg.alt = targetSlide.dataset.caption || `服务器场景 ${currentSlide + 1}`;
+    if (lightboxCaption) {
+        lightboxCaption.textContent = `${currentSlide + 1} / ${slides.length} · ${targetSlide.dataset.caption || ''}`;
+    }
+
+    lightbox.classList.add('is-open');
+    lightbox.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('modal-open');
+    stopGalleryAutoplay();
+}
+
+function closeLightbox() {
+    const lightbox = document.getElementById('lightbox');
+    if (!lightbox) return;
+    lightbox.classList.remove('is-open');
+    lightbox.setAttribute('aria-hidden', 'true');
+    if (!document.querySelector('.modal-backdrop')) {
+        document.body.classList.remove('modal-open');
+    }
+    startGalleryAutoplay();
+}
+
+function changeImage(direction) {
+    openLightbox(currentSlide + direction);
+}
+
+// ==================== 全局键盘与初始化 ====================
+document.addEventListener('keydown', (e) => {
+    const lightbox = document.getElementById('lightbox');
+    const isLightboxOpen = lightbox && lightbox.classList.contains('is-open');
+
+    if (e.key === 'Escape') {
+        if (isLightboxOpen) closeLightbox();
+        else closeActiveModal();
+    } else if (isLightboxOpen && e.key === 'ArrowLeft') {
+        changeImage(-1);
+    } else if (isLightboxOpen && e.key === 'ArrowRight') {
+        changeImage(1);
+    }
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+    // 动态更新页脚年份
+    const yearEl = document.getElementById('copyrightYear');
+    if (yearEl) {
+        yearEl.textContent = String(Math.max(2026, new Date().getFullYear()));
+    }
+
+    // 灯箱背景点击关闭
+    const lightbox = document.getElementById('lightbox');
+    if (lightbox) {
+        lightbox.addEventListener('click', (e) => {
+            if (e.target === lightbox) closeLightbox();
+        });
+    }
+
+    if (typeof window.initAudioControl === 'function') {
+        window.initAudioControl();
+    }
+
+    initGallery();
+    renderServerSelectors();
+    updateHeroBadge();
+    refreshAllServersStatus(false);
+
+    if (statusTimer) clearInterval(statusTimer);
+    statusTimer = setInterval(() => {
+        if (document.visibilityState === 'visible') {
+            refreshAllServersStatus(false);
         }
-    }, 150);
-    
-    // 当页面真正加载完成时清除定时器
-    window.addEventListener('load', () => {
-        clearInterval(progressInterval);
+    }, SITE_CONFIG.refreshIntervalMs);
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+            refreshAllServersStatus(false);
+        }
     });
-    
-    function getLoadingMessage(progress) {
-        if (progress < 30) return '正在加载核心资源...';
-        if (progress < 60) return '正在加载样式文件...';
-        if (progress < 90) return '正在加载图片资源...';
-        return '即将完成...';
-    }
-}
+});
 
-function updateLoadingProgress(progress, message) {
-    const progressFill = document.getElementById('progressFill');
-    const loadingStatus = document.getElementById('loadingStatus');
-    
-    if (progressFill) {
-        progressFill.style.width = `${Math.min(progress, 100)}%`;
-    }
-    
-    if (loadingStatus && message) {
-        loadingStatus.textContent = message;
-    }
-}
-
-// 懒加载功能
-function initLazyLoading() {
-    const lazyImages = document.querySelectorAll('.lazy-image');
-    
-    // 使用 Intersection Observer API 实现懒加载
-    if ('IntersectionObserver' in window) {
-        const imageObserver = new IntersectionObserver((entries, observer) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    const img = entry.target;
-                    const src = img.getAttribute('data-src');
-                    if (src) {
-                        img.src = src;
-                        img.classList.add('loaded');
-                        img.removeAttribute('data-src');
-                        observer.unobserve(img);
-                    }
-                }
-            });
-        }, {
-            // 提前50px开始加载
-            rootMargin: '50px'
-        });
-        
-        lazyImages.forEach(img => imageObserver.observe(img));
-    } else {
-        // 降级方案：直接加载所有图片
-        lazyImages.forEach(img => {
-            const src = img.getAttribute('data-src');
-            if (src) {
-                img.src = src;
-                img.classList.add('loaded');
-                img.removeAttribute('data-src');
-            }
-        });
-    }
-}
-
-// 加载动画相关函数
-function initLoadingAnimation() {
-    const loadingScreen = document.getElementById('loading-screen');
-    const loadingLetters = document.querySelectorAll('.loading-letter');
-    
-    // 光效自动通过CSS animation实现
-    // 不需要JavaScript控制单个字母的发光
-    
-    // 可以添加字母鼠标悬停发光效果(可选)
-    loadingLetters.forEach(letter => {
-        letter.addEventListener('mouseover', function() {
-            this.classList.add('glow');
-        });
-        
-        letter.addEventListener('mouseout', function() {
-            this.classList.remove('glow');
-        });
-    });
-}
-
-function finishLoadingAnimation() {
-    const loadingScreen = document.getElementById('loading-screen');
-    const loadingLetters = document.querySelectorAll('.loading-letter');
-    
-    // 清除所有正在进行的动画
-    loadingLetters.forEach(letter => {
-        // 停止当前的扫光动画
-        letter.style.animation = 'none';
-        // 移除可能存在的glow类
-        letter.classList.remove('glow');
-    });
-    
-    // 短暂延迟后显示最终动画，确保先清除其他动画
-    setTimeout(() => {
-        // 所有字母同时发光
-        loadingLetters.forEach(letter => {
-            // 添加最终发光动画
-            letter.style.animation = 'final-glow 1s forwards';
-        });
-        
-        // 同时淡出整个加载屏幕，与字母发光消失同步
-        setTimeout(() => {
-            loadingScreen.classList.add('fade-out');
-            document.body.classList.remove('loading');
-        }, 700);
-    }, 50);
-}
+// 暴露给 HTML 内联事件与调试使用
+window.SITE_CONFIG = SITE_CONFIG;
+window.showToast = showToast;
+window.copyText = copyText;
+window.switchServer = switchServer;
+window.refreshAllServersStatus = refreshAllServersStatus;
+window.copyCurrentServerAddress = copyCurrentServerAddress;
+window.joinServer = joinServer;
+window.launchMinecraft = launchMinecraft;
+window.showDownloadOptions = showDownloadOptions;
+window.renderDownloadPlatform = renderDownloadPlatform;
+window.closeActiveModal = closeActiveModal;
+window.slideGallery = slideGallery;
+window.goToSlide = goToSlide;
+window.openLightbox = openLightbox;
+window.closeLightbox = closeLightbox;
+window.changeImage = changeImage;

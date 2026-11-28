@@ -2,146 +2,323 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0,maximum-scale=1.0, user-scalable=no">
-    <title>MSFXP 服务器</title>
-    <meta name="description" content="这里是MSFXP服务器官网，欢迎在此探索她的奥秘~">
-    <meta name="keywords" content="MSFXP,MSFXP服务器,Minecraft服务器">
-    <link rel="icon" href="./images/Logo.png">
-    <link rel="preconnect" href="https://cdnjs.cloudflare.com">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MSFXP 服务器 — 为热爱而生的 Minecraft 基岩版生存服</title>
+    <meta name="description" content="这里是 MSFXP 服务器官网，一个充满挑战与创意的 Minecraft 基岩版生存世界，拥有怪物强化、装备强化、枪械系统、妖精女仆与生电科技玩法。">
+    <meta name="keywords" content="MSFXP,MSFXP服务器,Minecraft服务器,MCBE,基岩版服务器,生存服">
+    <meta name="theme-color" content="#0b1222">
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="MSFXP 服务器 — 为热爱而生">
+    <meta property="og:description" content="充满挑战与创意的 Minecraft 基岩版生存世界，欢迎加入探索！">
+    <meta property="og:image" content="./images/server/1.webp">
+
+    <link rel="icon" type="image/webp" href="./images/Logo.webp">
+    <link rel="alternate icon" type="image/png" href="./images/Logo.png">
+
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
-    <link rel="preload" href="./images/server/1.png" as="image">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preload" href="./images/server/1.webp" as="image" type="image/webp">
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-    <div id="loading-screen">
-        <div class="loading-container">
-            <div class="loading-text">
-                <span class="loading-letter">M</span>
-                <span class="loading-letter">S</span>
-                <span class="loading-letter">F</span>
-                <span class="loading-letter">X</span>
-                <span class="loading-letter">P</span>
-            </div>
-            <div class="loading-progress">
-                <div class="progress-bar">
-                    <div class="progress-fill" id="progressFill"></div>
+    <!-- 背景氛围光 -->
+    <div class="ambient-bg" aria-hidden="true">
+        <div class="ambient-orb orb-cyan"></div>
+        <div class="ambient-orb orb-sakura"></div>
+        <div class="ambient-grid"></div>
+    </div>
+
+    <!-- 顶部导航栏 -->
+    <header class="site-header">
+        <div class="header-inner">
+            <a href="#" class="brand" aria-label="MSFXP 服务器首页">
+                <picture>
+                    <source srcset="./images/Logo.webp" type="image/webp">
+                    <img src="./images/Logo.png" alt="MSFXP Logo" class="brand-logo" width="40" height="40">
+                </picture>
+                <div class="brand-text">
+                    <span class="brand-name">MSFXP</span>
+                    <span class="brand-tagline">为热爱而生</span>
                 </div>
-                <div class="loading-status" id="loadingStatus">正在加载资源...</div>
-            </div>
-        </div>
-    </div>
-    
-    <div class="header">
-        <h1>MSFXP 服务器</h1>
-        <div class="header-right">
-            <button class="user-center-btn" onclick="connectToServer()">
-                <i class="fas fa-user-circle"></i>个人中心
-            </button>
-        </div>
-    </div>
-    
-    <!-- 音频元素 -->
-    <audio id="Hello_Audio" preload="auto" loop>
-        <source src="./audio/hello.mp3" type="audio/mpeg">
-        您的浏览器不支持音频播放。
-    </audio>
-    
-    <div class="cards-container">
-        <div class="card intro-card">
-            <div class="card-header">
-                <h2>嘿！这里是MSFXP</h2>
-                <button class="audio-control-btn" id="audioControlBtn" onclick="toggleAudio()">
-                    <i class="fas fa-volume-up" id="audioIcon"></i>
+            </a>
+
+            <nav class="header-actions" aria-label="快捷导航">
+                <button type="button" class="icon-pill-btn audio-btn" id="audioControlBtn" onclick="toggleAudio()" aria-label="播放背景音乐" aria-pressed="false" title="点击播放背景音乐">
+                    <span class="audio-bars" aria-hidden="true">
+                        <span></span><span></span><span></span>
+                    </span>
+                    <i class="fas fa-music" id="audioIcon" aria-hidden="true"></i>
+                    <span class="btn-label" id="audioLabel">BGM</span>
                 </button>
+                <a href="http://map.msfxp.top" target="_blank" rel="noopener noreferrer" class="header-cta-btn">
+                    <i class="fas fa-user-circle" aria-hidden="true"></i>
+                    <span>个人中心</span>
+                </a>
+            </nav>
+        </div>
+    </header>
+
+    <!-- 背景音乐（按需加载，不阻塞首屏） -->
+    <audio id="Hello_Audio" preload="none" loop>
+        <source src="./audio/hello.mp3" type="audio/mpeg">
+    </audio>
+
+    <main class="page-wrapper">
+        <!-- Hero 首屏展示 -->
+        <section class="hero-section" aria-labelledby="heroTitle">
+            <div class="hero-backdrop" aria-hidden="true">
+                <picture>
+                    <source srcset="./images/server/1.webp" type="image/webp">
+                    <img src="./images/server/1.png" alt="" fetchpriority="high">
+                </picture>
+                <div class="hero-scrim"></div>
             </div>
-            <p>
-                在这里，你将进入一个充满挑战与创意的生存世界！<br>
-                我们拥有丰富多样的玩法，包括：<br>
-                 • 怪物强化，战斗更刺激！<br>
-                 • 装备强化，打造独一无二的神装！<br>
-                 • 枪械系统，远程火力碾压敌人！<br>
-                 • 妖精女仆，可爱又实用的贴身帮手！<br>
-                 • 更有"生电大佬"（划掉）带你玩转科技！<br>
-                无论你是建筑党、生电党、还是战斗党，这里都能找到属于你的乐趣！<br>
-                快来和一群志同道合的小伙伴一起开启全新的冒险吧！
-            </p>
-            
-            <div class="server-gallery">
-                <h3>服务器风光</h3>
-                <div class="gallery-container">
-                    <div class="gallery-slides" id="gallerySlides">
-                        <div class="gallery-item" data-index="0">
-                            <img src="./images/server/1.png" alt="服务器场景1" loading="eager">
-                        </div>
-                        <div class="gallery-item" data-index="1">
-                            <img data-src="./images/server/2.png" alt="服务器场景2" loading="lazy" class="lazy-image">
-                        </div>
-                        <div class="gallery-item" data-index="2">
-                            <img data-src="./images/server/3.png" alt="服务器场景3" loading="lazy" class="lazy-image">
-                        </div>
-                        <div class="gallery-item" data-index="3">
-                            <img data-src="./images/server/4.png" alt="服务器场景4" loading="lazy" class="lazy-image">
-                        </div>
-                        <div class="gallery-item" data-index="4">
-                            <img data-src="./images/server/5.png" alt="服务器场景5" loading="lazy" class="lazy-image">
-                        </div>
-                        <div class="gallery-item" data-index="5">
-                            <img data-src="./images/server/6.png" alt="服务器场景6" loading="lazy" class="lazy-image">
-                        </div>
-                    </div>
-                    <div class="gallery-controls">
-                        <button class="gallery-nav gallery-prev" onclick="slideGallery(-1)">
-                            <i class="fas fa-chevron-left"></i>
-                        </button>
-                        <button class="gallery-nav gallery-next" onclick="slideGallery(1)">
-                            <i class="fas fa-chevron-right"></i>
-                        </button>
-                    </div>
-                    <div class="gallery-dots" id="galleryDots">
-                        <!-- 轮播图指示点将通过JavaScript动态生成 -->
-                    </div>
+
+            <div class="hero-content">
+                <div class="hero-badge" id="heroStatusBadge">
+                    <span class="status-dot is-loading" aria-hidden="true"></span>
+                    <span class="hero-badge-text">正在检测服务器状态...</span>
+                </div>
+
+                <h1 id="heroTitle">嘿！这里是 <span class="text-gradient">MSFXP</span> 服务器</h1>
+                <p class="hero-subtitle">
+                    一个充满挑战与创意的 Minecraft 基岩版生存世界。<br>
+                    无论你是建筑党、生电党还是战斗党，都能在这里找到志同道合的伙伴。
+                </p>
+
+                <div class="hero-actions">
+                    <button type="button" class="btn btn-primary" onclick="joinServer()">
+                        <i class="fas fa-play" aria-hidden="true"></i>
+                        <span>一键加入游戏</span>
+                    </button>
+                    <button type="button" class="btn btn-glass" id="heroCopyBtn" onclick="copyCurrentServerAddress()">
+                        <i class="fas fa-copy" aria-hidden="true"></i>
+                        <span id="heroAddressText">复制服务器地址</span>
+                    </button>
+                    <button type="button" class="btn btn-ghost" onclick="showDownloadOptions()">
+                        <i class="fas fa-download" aria-hidden="true"></i>
+                        <span>客户端下载</span>
+                    </button>
                 </div>
             </div>
-            
-        </div>
-        
-        <div class="card status-card">
-            <h2>服务器状态</h2>
-            <div class="server-status">
-                <div id="motdContainer" class="motd-container">
-                    <div class="motd-loading">
-                        <i class="fas fa-spinner fa-spin"></i>
-                        <div>正在连接服务器...</div>
+        </section>
+
+        <!-- 主体双栏布局 -->
+        <div class="main-grid">
+            <!-- 左侧：玩法特色 + 服务器风光 -->
+            <div class="primary-column">
+                <section class="panel features-panel" aria-labelledby="featuresHeading">
+                    <div class="panel-heading">
+                        <h2 id="featuresHeading"><i class="fas fa-cubes" aria-hidden="true"></i>特色玩法</h2>
+                        <span class="panel-subtitle">原版生存基础上的多维拓展</span>
                     </div>
-                </div>
+
+                    <div class="features-grid">
+                        <article class="feature-item">
+                            <div class="feature-icon icon-red"><i class="fas fa-skull-crossbones" aria-hidden="true"></i></div>
+                            <div>
+                                <h3>怪物强化</h3>
+                                <p>更具挑战性的野外与 Boss 机制，让每一次战斗都热血沸腾。</p>
+                            </div>
+                        </article>
+                        <article class="feature-item">
+                            <div class="feature-icon icon-amber"><i class="fas fa-shield-halved" aria-hidden="true"></i></div>
+                            <div>
+                                <h3>装备强化</h3>
+                                <p>进阶锻造与词条成长，亲手打造属于你的独一无二神装。</p>
+                            </div>
+                        </article>
+                        <article class="feature-item">
+                            <div class="feature-icon icon-cyan"><i class="fas fa-crosshairs" aria-hidden="true"></i></div>
+                            <div>
+                                <h3>枪械系统</h3>
+                                <p>丰富多样的热兵器与弹药体系，远程火力全面压制强敌。</p>
+                            </div>
+                        </article>
+                        <article class="feature-item">
+                            <div class="feature-icon icon-sakura"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i></div>
+                            <div>
+                                <h3>妖精女仆</h3>
+                                <p>可爱又实用的贴身帮手，陪伴冒险、协助采集与日常生存。</p>
+                            </div>
+                        </article>
+                        <article class="feature-item">
+                            <div class="feature-icon icon-purple"><i class="fas fa-microchip" aria-hidden="true"></i></div>
+                            <div>
+                                <h3>生电科技</h3>
+                                <p>更有“生电大佬”<s>（划掉）</s>带你玩转自动化红石与科技产线。</p>
+                            </div>
+                        </article>
+                        <article class="feature-item">
+                            <div class="feature-icon icon-emerald"><i class="fas fa-compass-drafting" aria-hidden="true"></i></div>
+                            <div>
+                                <h3>多元共建</h3>
+                                <p>建筑党、生电党、战斗党和平共处，一起开启全新的冒险篇章。</p>
+                            </div>
+                        </article>
+                    </div>
+                </section>
+
+                <section class="panel gallery-panel" aria-labelledby="galleryHeading">
+                    <div class="panel-heading">
+                        <h2 id="galleryHeading"><i class="fas fa-images" aria-hidden="true"></i>服务器风光</h2>
+                        <span class="gallery-counter" id="galleryCounter">1 / 6</span>
+                    </div>
+
+                    <div class="gallery-stage" id="galleryStage" role="region" aria-roledescription="carousel" aria-label="服务器风光展示">
+                        <div class="gallery-slides" id="gallerySlides">
+                            <figure class="gallery-item" data-index="0" data-caption="樱花初音与红鸟居" data-full="./images/server/1.webp">
+                                <picture>
+                                    <source srcset="./images/server/1.webp" type="image/webp">
+                                    <img src="./images/server/1.png" alt="樱花初音与红鸟居" loading="eager" decoding="async" width="1600" height="900">
+                                </picture>
+                            </figure>
+                            <figure class="gallery-item" data-index="1" data-caption="樱花许愿树与传送广场" data-full="./images/server/2.webp">
+                                <picture>
+                                    <source data-srcset="./images/server/2.webp" type="image/webp">
+                                    <img data-src="./images/server/2.png" alt="樱花许愿树与传送广场" loading="lazy" decoding="async" width="1600" height="900">
+                                </picture>
+                            </figure>
+                            <figure class="gallery-item" data-index="2" data-caption="星夜下的樱花风车塔" data-full="./images/server/3.webp">
+                                <picture>
+                                    <source data-srcset="./images/server/3.webp" type="image/webp">
+                                    <img data-src="./images/server/3.png" alt="星夜下的樱花风车塔" loading="lazy" decoding="async" width="1600" height="900">
+                                </picture>
+                            </figure>
+                            <figure class="gallery-item" data-index="3" data-caption="夕阳余晖中的樱花风车" data-full="./images/server/4.webp">
+                                <picture>
+                                    <source data-srcset="./images/server/4.webp" type="image/webp">
+                                    <img data-src="./images/server/4.png" alt="夕阳余晖中的樱花风车" loading="lazy" decoding="async" width="1600" height="900">
+                                </picture>
+                            </figure>
+                            <figure class="gallery-item" data-index="4" data-caption="像素画地标与水畔主城" data-full="./images/server/5.webp">
+                                <picture>
+                                    <source data-srcset="./images/server/5.webp" type="image/webp">
+                                    <img data-src="./images/server/5.png" alt="像素画地标与水畔主城" loading="lazy" decoding="async" width="1600" height="900">
+                                </picture>
+                            </figure>
+                            <figure class="gallery-item" data-index="5" data-caption="沙漠古城地狱门" data-full="./images/server/6.webp">
+                                <picture>
+                                    <source data-srcset="./images/server/6.webp" type="image/webp">
+                                    <img data-src="./images/server/6.png" alt="沙漠古城地狱门" loading="lazy" decoding="async" width="1600" height="900">
+                                </picture>
+                            </figure>
+                        </div>
+
+                        <div class="gallery-caption-bar">
+                            <span id="galleryCaption">樱花初音与红鸟居</span>
+                            <button type="button" class="gallery-zoom-hint" onclick="openLightbox()" aria-label="放大查看当前图片">
+                                <i class="fas fa-expand" aria-hidden="true"></i>
+                                <span>查看大图</span>
+                            </button>
+                        </div>
+
+                        <div class="gallery-controls">
+                            <button type="button" class="gallery-nav gallery-prev" onclick="slideGallery(-1)" aria-label="上一张">
+                                <i class="fas fa-chevron-left" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" class="gallery-nav gallery-next" onclick="slideGallery(1)" aria-label="下一张">
+                                <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="gallery-thumbs" id="galleryDots" aria-label="选择风光图片"></div>
+                </section>
             </div>
-            <div class="quick-actions">
-                <a href="javascript:void(0);" onclick="showDownloadOptions()" class="quick-action-button download-btn">
-                    <i class="fas fa-download"></i>Minecraft下载
-                </a>
-                <a href="https://qq.msfxp.top" class="quick-action-button qq-btn">
-                    <i class="fas fa-users"></i>QQ交流群
-                </a>
-            </div>
+
+            <!-- 右侧：实时状态 + 快捷入口 -->
+            <aside class="sidebar-column">
+                <section class="panel status-panel" aria-labelledby="statusHeading">
+                    <div class="panel-heading">
+                        <h2 id="statusHeading"><i class="fas fa-signal" aria-hidden="true"></i>服务器状态</h2>
+                        <button type="button" class="refresh-btn" id="refreshStatusBtn" onclick="refreshAllServersStatus(true)" aria-label="刷新服务器状态" title="刷新服务器状态">
+                            <i class="fas fa-rotate-right" aria-hidden="true"></i>
+                        </button>
+                    </div>
+
+                    <div class="server-selectors" id="serverSelectors" role="tablist" aria-label="切换服务器节点"></div>
+
+                    <div id="motdContainer" class="motd-container" aria-live="polite">
+                        <div class="motd-loading">
+                            <div class="spinner" aria-hidden="true"></div>
+                            <span>正在探测服务器节点...</span>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="panel actions-panel" aria-labelledby="quickLinksHeading">
+                    <div class="panel-heading">
+                        <h2 id="quickLinksHeading"><i class="fas fa-rocket" aria-hidden="true"></i>快速开始</h2>
+                    </div>
+
+                    <div class="quick-actions">
+                        <button type="button" class="quick-card quick-download" onclick="showDownloadOptions()">
+                            <span class="quick-card-icon"><i class="fas fa-download" aria-hidden="true"></i></span>
+                            <span class="quick-card-body">
+                                <strong>Minecraft 客户端下载</strong>
+                                <small>Android / iOS / Windows 多线路镜像</small>
+                            </span>
+                            <i class="fas fa-arrow-right quick-arrow" aria-hidden="true"></i>
+                        </button>
+
+                        <a href="https://qq.msfxp.top" target="_blank" rel="noopener noreferrer" class="quick-card quick-qq">
+                            <span class="quick-card-icon"><i class="fas fa-users" aria-hidden="true"></i></span>
+                            <span class="quick-card-body">
+                                <strong>加入 QQ 交流群</strong>
+                                <small>申请白名单、获取公告与最新动态</small>
+                            </span>
+                            <i class="fas fa-arrow-right quick-arrow" aria-hidden="true"></i>
+                        </a>
+
+                        <a href="http://map.msfxp.top" target="_blank" rel="noopener noreferrer" class="quick-card quick-center">
+                            <span class="quick-card-icon"><i class="fas fa-map-location-dot" aria-hidden="true"></i></span>
+                            <span class="quick-card-body">
+                                <strong>个人中心 / 卫星地图</strong>
+                                <small>查看世界概览与玩家数据</small>
+                            </span>
+                            <i class="fas fa-arrow-right quick-arrow" aria-hidden="true"></i>
+                        </a>
+                    </div>
+                </section>
+            </aside>
         </div>
-    </div>
-    
-    <div class="footer">
-        <div style="margin-top: 5px; font-size: 0.8rem;">Copyright © 2019-2025 <a href="https://github.com/yuexps/MSFXP-Web" target="_blank">MSFXP</a> | <a href="https://beian.miit.gov.cn/" target="_blank">渝ICP备2024024496号-1</a></div>
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="site-footer">
+        <div class="footer-inner">
+            <span>Copyright © 2019-<span id="copyrightYear">2026</span> <a href="https://github.com/yuexps/MSFXP-Web" target="_blank" rel="noopener noreferrer">MSFXP</a></span>
+            <span class="footer-sep" aria-hidden="true">·</span>
+            <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">渝ICP备2024024496号-1</a>
+        </div>
+    </footer>
+
+    <!-- 图片灯箱 -->
+    <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="服务器风光大图预览" aria-hidden="true">
+        <button type="button" class="lightbox-close" onclick="closeLightbox()" aria-label="关闭大图">
+            <i class="fas fa-xmark" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="lightbox-nav lightbox-prev" onclick="changeImage(-1)" aria-label="上一张">
+            <i class="fas fa-chevron-left" aria-hidden="true"></i>
+        </button>
+        <figure class="lightbox-figure">
+            <img id="lightbox-img" class="lightbox-content" alt="">
+            <figcaption id="lightbox-caption" class="lightbox-caption"></figcaption>
+        </figure>
+        <button type="button" class="lightbox-nav lightbox-next" onclick="changeImage(1)" aria-label="下一张">
+            <i class="fas fa-chevron-right" aria-hidden="true"></i>
+        </button>
     </div>
 
-    <!-- 灯箱效果 -->
-    <div id="lightbox" class="lightbox">
-        <span class="close-lightbox" onclick="closeLightbox()">&times;</span>
-        <img id="lightbox-img" class="lightbox-content">
-        <div class="lightbox-controls">
-            <button onclick="changeImage(-1)" class="lightbox-nav lightbox-prev"><i class="fas fa-chevron-left"></i></button>
-            <button onclick="changeImage(1)" class="lightbox-nav lightbox-next"><i class="fas fa-chevron-right"></i></button>
-        </div>
-    </div>
+    <!-- 全局 Toast 容器 -->
+    <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-    <script src="js/hello.js"></script>
-    <script src="js/main.js"></script>
+    <script src="js/hello.js" defer></script>
+    <script src="js/main.js" defer></script>
 </body>
 </html>
