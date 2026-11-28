@@ -19,8 +19,10 @@
 
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
+    <link rel="preconnect" href="https://fonts.loli.net" crossorigin>
     <link rel="preload" href="./images/server/1.webp" as="image" type="image/webp">
 
+    <link rel="stylesheet" href="https://fonts.loli.net/css2?family=Outfit:wght@700;800;900&display=swap">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
     <link rel="stylesheet" href="css/style.css">
 </head>
@@ -60,6 +62,7 @@
                 </a>
             </div>
         </div>
+        <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
     </header>
 
     <!-- 背景音乐（按需加载） -->
@@ -67,15 +70,15 @@
         <source src="./audio/hello.mp3" type="audio/mpeg">
     </audio>
 
-    <!-- 晴空樱花全幅 Hero -->
+    <!-- 全屏晴空樱花 Hero（零巨型白框遮挡，完整呈现 16:9 实景画面） -->
     <section class="hero" aria-labelledby="heroTitle">
         <div class="hero-media" aria-hidden="true">
             <picture>
                 <source srcset="./images/server/1.webp" type="image/webp">
                 <img src="./images/server/1.png" alt="" fetchpriority="high">
             </picture>
-            <div class="hero-sky-mist"></div>
-            <!-- 轻盈飘落的樱花花瓣（纯 CSS，不遮挡视觉） -->
+            <div class="hero-scrim"></div>
+                <!-- 轻盈飘落的樱花花瓣（前景/远景层次感） -->
             <div class="sakura-layer">
                 <span class="petal p1"></span>
                 <span class="petal p2"></span>
@@ -83,51 +86,72 @@
                 <span class="petal p4"></span>
                 <span class="petal p5"></span>
                 <span class="petal p6"></span>
+                <span class="petal p7"></span>
+                <span class="petal p8"></span>
+                <span class="petal p9"></span>
+                <span class="petal p10"></span>
             </div>
         </div>
 
-        <div class="hero-inner">
-            <div class="hero-card">
-                <div class="hero-card-top">
-                    <span class="hero-edition">MINECRAFT BEDROCK · EST. 2019</span>
-                    <span class="hero-live-pill" id="heroStatusBadge">
+        <div class="hero-overlay">
+            <div class="hero-top-row">
+                <div class="hero-headline">
+                    <div class="hero-live-pill hero-anim d1" id="heroStatusBadge">
                         <span class="status-dot is-loading" aria-hidden="true"></span>
                         <span class="hero-badge-text">正在探测状态</span>
-                    </span>
+                    </div>
+                    <h1 id="heroTitle" class="hero-wordmark" aria-label="MSFXP">
+                        <span class="wordmark-emblem" aria-hidden="true">
+                            <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <polygon class="emblem-hex" points="32,4 56,18 56,46 32,60 8,46 8,18" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"/>
+                                <path class="emblem-inner" d="M18 24L32 16L46 24L18 40L32 48L46 40" stroke="currentColor" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </span>
+                        <span class="wordmark-letters" id="wordmarkLetters" aria-hidden="true">
+                            <span class="title-char" style="--i:0" data-char="M">M</span>
+                            <span class="title-char" style="--i:1" data-char="S">S</span>
+                            <span class="title-char" style="--i:2" data-char="F">F</span>
+                            <span class="title-char" style="--i:3" data-char="X">X</span>
+                            <span class="title-char" style="--i:4" data-char="P">P</span>
+                        </span>
+                    </h1>
+                    <p class="hero-lead hero-anim d3">
+                        <span class="lead-spark" aria-hidden="true">✦</span>
+                        <span>为热爱而生的 Minecraft 基岩版生存世界</span>
+                    </p>
                 </div>
 
-                <h1 id="heroTitle">嘿！这里是 MSFXP 生存世界</h1>
-                <p class="hero-lead">
-                    在晴空、樱花与方块之间，开启一场充满挑战与创意的长期生存冒险。无论你是建筑党、生电党还是战斗党，这里都有属于你的风景。
-                </p>
+                <a href="#world" class="hero-scroll-cue hero-anim d4" aria-label="向下探索">
+                    <span>SCROLL</span>
+                    <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                </a>
+            </div>
 
-                <div class="hero-dock">
-                    <div class="dock-address" role="group" aria-label="国际版服务器连接地址">
-                        <span class="dock-tag">国际版</span>
-                        <code id="heroAddressText">msfxp.ucket.top:443</code>
-                        <button type="button" class="dock-copy-btn" onclick="copyCurrentServerAddress()" aria-label="复制国际版服务器地址" title="复制服务器地址">
-                            <i class="fas fa-copy" aria-hidden="true"></i>
-                            <span>复制</span>
-                        </button>
-                    </div>
-                    <div class="dock-address dock-netease" id="heroNeteaseDock" role="group" aria-label="网易版联机房间号">
-                        <span class="dock-tag dock-tag-sakura">网易版</span>
-                        <code id="heroNeteaseRoomText">同步房间号中...</code>
-                        <button type="button" class="dock-copy-btn" id="heroNeteaseCopyBtn" onclick="copyNeteaseRoomId()" aria-label="复制网易版房间号" title="复制网易版房间号" disabled>
-                            <i class="fas fa-copy" aria-hidden="true"></i>
-                            <span>复制</span>
-                        </button>
-                    </div>
-                    <div class="dock-buttons">
-                        <button type="button" class="btn-primary" onclick="joinServer()">
-                            <i class="fas fa-paper-plane" aria-hidden="true"></i>
-                            <span>进入世界</span>
-                        </button>
-                        <button type="button" class="btn-sakura" onclick="showDownloadOptions()">
-                            <i class="fas fa-download" aria-hidden="true"></i>
-                            <span>下载客户端</span>
-                        </button>
-                    </div>
+            <!-- 底部极简悬浮联机条（单行透明玻璃，不挡背景主体） -->
+            <div class="hero-bar hero-anim d4">
+                <button type="button" class="bar-chip" onclick="copyCurrentServerAddress()" title="点击复制国际版服务器地址">
+                    <span class="bar-chip-tag tag-sky">国际版</span>
+                    <code id="heroAddressText">msfxp.ucket.top:443</code>
+                    <i class="fas fa-copy bar-copy-ico" aria-hidden="true"></i>
+                </button>
+
+                <span class="bar-sep" aria-hidden="true"></span>
+
+                <button type="button" class="bar-chip" id="heroNeteaseCopyBtn" onclick="copyNeteaseRoomId()" title="点击复制网易版联机房间号" disabled>
+                    <span class="bar-chip-tag tag-sakura">网易版</span>
+                    <code id="heroNeteaseRoomText">同步中...</code>
+                    <i class="fas fa-copy bar-copy-ico" aria-hidden="true"></i>
+                </button>
+
+                <div class="bar-actions">
+                    <button type="button" class="bar-btn-secondary" onclick="showDownloadOptions()">
+                        <i class="fas fa-download" aria-hidden="true"></i>
+                        <span>下载</span>
+                    </button>
+                    <button type="button" class="bar-btn-primary" onclick="joinServer()">
+                        <span>进入世界</span>
+                        <i class="fas fa-arrow-right" aria-hidden="true"></i>
+                    </button>
                 </div>
             </div>
         </div>

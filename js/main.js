@@ -957,6 +957,90 @@ function changeImage(direction) {
     openLightbox(currentSlide + direction);
 }
 
+function initWordmarkMotion(prefersReducedMotion) {
+    if (prefersReducedMotion) return;
+
+    const wordmark = document.getElementById('heroTitle');
+    const emblem = wordmark?.querySelector('.wordmark-emblem');
+    const chars = Array.from(document.querySelectorAll('#wordmarkLetters .title-char'));
+    if (!wordmark || !chars.length) return;
+
+    const clearWave = () => {
+        chars.forEach(c => c.classList.remove('is-wave-peak', 'is-wave-near'));
+    };
+
+    chars.forEach((charEl, idx) => {
+        charEl.addEventListener('mouseenter', () => {
+            clearWave();
+            charEl.classList.add('is-wave-peak');
+            if (chars[idx - 1]) chars[idx - 1].classList.add('is-wave-near');
+            if (chars[idx + 1]) chars[idx + 1].classList.add('is-wave-near');
+        });
+    });
+
+    wordmark.addEventListener('mouseleave', () => {
+        clearWave();
+        if (emblem) emblem.style.transform = '';
+    });
+
+    // 鼠标在字标上滑动时，六边形徽章轻度 3D 跟随倾角
+    if (emblem) {
+        wordmark.addEventListener('mousemove', (e) => {
+            const rect = wordmark.getBoundingClientRect();
+            const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+            const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+            emblem.style.transform = `perspective(500px) rotateY(${(nx * 14).toFixed(1)}deg) rotateX(${(-ny * 12).toFixed(1)}deg) translateY(-2px)`;
+        });
+    }
+
+    // 点击字标触发一次纯白波浪扫光
+    wordmark.addEventListener('click', () => {
+        chars.forEach(c => {
+            c.classList.remove('is-glint-once');
+            void c.offsetWidth;
+            c.classList.add('is-glint-once');
+        });
+    });
+}
+
+function initScrollReveal(prefersReducedMotion) {
+    const groups = [
+        { selector: '.story-column, .status-card', step: 110 },
+        { selector: '.stamp-item', step: 70 },
+        { selector: '.section-head', step: 0 },
+        { selector: '.feature-card', step: 75 },
+        { selector: '.artbook-frame, .gallery-filmstrip', step: 90 },
+        { selector: '.guide-card', step: 85 }
+    ];
+
+    const targets = [];
+    groups.forEach(({ selector, step }) => {
+        document.querySelectorAll(selector).forEach((el, idx) => {
+            el.classList.add('reveal');
+            if (step > 0) {
+                el.style.setProperty('--reveal-delay', `${idx * step}ms`);
+            }
+            targets.push(el);
+        });
+    });
+
+    if (prefersReducedMotion || !('IntersectionObserver' in window)) {
+        targets.forEach(el => el.classList.add('is-visible'));
+        return;
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('is-visible');
+                observer.unobserve(entry.target);
+            }
+        });
+    }, { threshold: 0.12, rootMargin: '0px 0px -36px 0px' });
+
+    targets.forEach(el => observer.observe(el));
+}
+
 // ==================== 全局键盘与初始化 ====================
 document.addEventListener('keydown', (e) => {
     const lightbox = document.getElementById('lightbox');
@@ -973,13 +1057,41 @@ document.addEventListener('keydown', (e) => {
 });
 
 document.addEventListener('DOMContentLoaded', () => {
-    // 顶部导航滚动吸顶态
+    // 顶部导航滚动吸顶态 + 顶部进度条 + Hero 轻量视差
     const siteHeader = document.getElementById('siteHeader');
-    if (siteHeader) {
-        const syncHeader = () => siteHeader.classList.toggle('is-scrolled', window.scrollY > 24);
-        syncHeader();
-        window.addEventListener('scroll', syncHeader, { passive: true });
-    }
+    const scrollProgress = document.getElementById('scrollProgress');
+    const heroMedia = document.querySelector('.hero-media');
+    const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let scrollTicking = false;
+    const syncScrollEffects = () => {
+        const y = window.scrollY || 0;
+        if (siteHeader) siteHeader.classList.toggle('is-scrolled', y > 24);
+
+        if (scrollProgress) {
+            const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+            scrollProgress.style.width = `${Math.min(100, (y / maxScroll) * 100)}%`;
+        }
+
+        if (heroMedia && !prefersReducedMotion && y < window.innerHeight * 1.2) {
+            heroMedia.style.transform = `translate3d(0, ${(y * 0.2).toFixed(1)}px, 0)`;
+        }
+        scrollTicking = false;
+    };
+
+    syncScrollEffects();
+    window.addEventListener('scroll', () => {
+        if (!scrollTicking) {
+            scrollTicking = true;
+            requestAnimationFrame(syncScrollEffects);
+        }
+    }, { passive: true });
+
+    // MSFXP 字标涟漪波浪 + 六边形 3D 磁吸微倾交互
+    initWordmarkMotion(prefersReducedMotion);
+
+    // 滚动交错显现（IntersectionObserver）
+    initScrollReveal(prefersReducedMotion);
 
     // 动态更新页脚年份
     const yearEl = document.getElementById('copyrightYear');
